@@ -1,0 +1,17 @@
+[Unit]
+Description=EWS Banjarnegara Backend
+After=network.target
+
+[Service]
+User=u1234567
+WorkingDirectory=/home/u1234567/public_html/ews
+ExecStart=/home/u1234567/public_html/ews/ews-app-linux-sqlite
+Restart=always
+Environment="DB_DRIVER=sqlite"
+Environment="DB_FILE=ews.db"
+Environment="API_KEY=YOUR_SECURE_KEY"
+Environment="PORT=9999"
+Environment="GIN_MODE=release"
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EWS Monitor - All Devices</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { margin: 0; padding: 20px; font-family: 'Segoe UI', sans-serif; background: #121212; color: #eee; }
+        h1 { color: #00FFFF; text-align: center; margin-bottom: 30px; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .device-card {
+            background: #1e1e1e;
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid #333;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .device-name { font-size: 1.2rem; font-weight: bold; color: #fff; }
+        .device-village { font-size: 0.9rem; color: #aaa; }
+        .device-status { padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        .status-active { background: rgba(0, 255, 0, 0.2); color: #00ff00; }
+        .status-offline { background: rgba(255, 255, 255, 0.1); color: #aaa; }
+
+        .chart-wrapper {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px solid #333;
+        }
+        .stat-item { text-align: center; }
+        .stat-label { font-size: 0.8rem; color: #888; display: block; }
+        .stat-value { font-size: 1.1rem; font-weight: bold; color: #fff; }
+
+        .btn-refresh {
+            display: block;
+            margin: 0 auto 20px;
+            padding: 10px 20px;
+            background: #00FFFF;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-refresh:hover { background: #00cccc; }
+        
+        .nav-link { position: absolute; top: 20px; left: 20px; color: #00FFFF; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <a href="/" class="nav-link">← Back to Map</a>
+    
+    <div style="text-align: center; margin-bottom: 20px;">
+        <a href="https://orion.clasnet.co.id" target="_blank">
+            <img src="/data/orion-light.png" alt="Orion Logo" style="height: 50px;">
+        </a>
+        <h1 style="margin-top: 10px;">Real-time EWS Monitoring</h1>
+    </div>
+
+    <button class="btn-refresh" onclick="loadAllData()">Refresh All Data</button>
+
+    <div id="grid" class="grid-container">
+        <!-- Cards will be injected here -->
+    </div>
+
+    <script>
+        // Store chart instances to update them later
+        const charts = {};
+
+        async function loadAllData() {
+            try {
+                // 1. Get List of Devices
+                const devicesRes = await fetch('/api/v1/latest');
+                const devices = await devicesRes.json();
+
+                const grid = document.getElementById('grid');
+                
+                // Process each device
+                for (const dev of devices) {
+                    let card = document.getElementById(`card-${dev.device_id}`);
+                    
+                    // Create Card if not exists
+                    if (!card) {
+                        card = document.createElement('div');
+                        card.className = 'device-card';
+                        card.id = `card-${dev.device_id}`;
+                        card.innerHTML = `
+                            <div class="device-header">
+                                <div>
+                                    <div class="device-name">${dev.name || dev.device_id}</div>
+                                    <div class="device-village">📍 ${dev.village || '-'} | ${dev.sensor_types || 'General'}</div>
+                                </div>
+                                <div class="device-status" id="status-${dev.device_id}">Checking...</div>
+                            </div>
+                            
+                            <div style="display: flex; gap: 15px;">
+                                <div class="chart-wrapper" style="flex: 2;">
+                                    <canvas id="chart-${dev.device_id}"></canvas>
+                                </div>
+                                <!-- Tilt Visual for Landslide Sensors -->
+                                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #252525; border-radius: 8px; border: 1px solid #333;">
+                                    <span style="font-size: 0.8rem; color: #aaa; margin-bottom: 10px;">Tilt Angle</span>
+                                    <div style="width: 80px; height: 80px; background: #111; border-radius: 50%; position: relative; border: 2px solid #444; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 10px #000;">
+                                        <div style="position: absolute; width: 100%; height: 2px; background: #666; top: 50%;"></div>
+                                        <div id="visual-tilt-${dev.device_id}" style="width: 40px; height: 40px; background: rgba(255, 215, 0, 0.6); border: 2px solid #FFD700; border-radius: 4px; transition: transform 0.5s; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);">
+                                            <i class="fa-solid fa-arrow-up" style="font-size: 24px; color: #FFFFFF; font-weight: 900; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8));"></i>
+                                        </div>
+                                    </div>
+                                    <span id="text-tilt-${dev.device_id}" style="font-size: 1.2rem; font-weight: bold; color: #FFD700; margin-top: 10px;">0°</span>
+                                </div>
+                            </div>
+
+                            <div class="stats-row">
+                                <div class="stat-item"><span class="stat-label">Water</span><span class="stat-value" id="val-water-${dev.device_id}">-</span></div>
+                                <div class="stat-item"><span class="stat-label">Vibration</span><span class="stat-value" id="val-vib-${dev.device_id}">-</span></div>
+                                <div class="stat-item"><span class="stat-label">Battery</span><span class="stat-value" id="val-batt-${dev.device_id}">-</span></div>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    }
+
+                    // Update Status & Current Values
+                    const lastSeen = new Date(dev.timestamp).getTime();
+                    const isOffline = (new Date().getTime() - lastSeen) > 60000;
+                    
+                    const statusEl = document.getElementById(`status-${dev.device_id}`);
+                    statusEl.textContent = isOffline ? 'OFFLINE' : 'ONLINE';
+                    statusEl.className = `device-status ${isOffline ? 'status-offline' : 'status-active'}`;
+
+                    document.getElementById(`val-water-${dev.device_id}`).textContent = dev.water_level || 0;
+                    document.getElementById(`val-vib-${dev.device_id}`).textContent = dev.vibration || 0;
+                    document.getElementById(`val-batt-${dev.device_id}`).textContent = (dev.battery || 0) + '%';
+                    
+                    // Update Tilt Visual
+                    const tilt = dev.tilt || 0;
+                    document.getElementById(`text-tilt-${dev.device_id}`).textContent = tilt + '°';
+                    const tiltVis = document.getElementById(`visual-tilt-${dev.device_id}`);
+                    tiltVis.style.transform = `rotate(${tilt}deg)`;
+                    
+                    if (tilt > 15) {
+                        tiltVis.style.backgroundColor = 'rgba(255, 0, 0, 0.6)';
+                        tiltVis.style.borderColor = '#FF0000';
+                        document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FF0000';
+                    } else {
+                        tiltVis.style.backgroundColor = 'rgba(255, 215, 0, 0.6)';
+                        tiltVis.style.borderColor = '#FFD700';
+                        document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FFD700';
+                    }
+
+                    // Fetch History for Chart
+                    loadChart(dev.device_id);
+                }
+
+            } catch (err) {
+                console.error("Error loading data:", err);
+            }
+        }
+
+        async function loadChart(deviceId) {
+            try {
+                const res = await fetch(`/api/v1/history/${deviceId}`);
+                const history = await res.json();
+
+                const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}));
+                const dataWater = history.map(h => h.water_level || 0);
+                const dataVib = history.map(h => h.vibration || 0);
+                // Optionally add Tilt dataset if it's a landslide sensor
+                // const dataTilt = history.map(h => h.tilt || 0);
+
+                const ctx = document.getElementById(`chart-${deviceId}`).getContext('2d');
+
+                if (charts[deviceId]) {
+                    // Update existing chart
+                    charts[deviceId].data.labels = labels;
+                    charts[deviceId].data.datasets[0].data = dataWater;
+                    charts[deviceId].data.datasets[1].data = dataVib;
+                    charts[deviceId].update();
+                } else {
+                    // Create new chart
+                    charts[deviceId] = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: 'Water',
+                                    data: dataWater,
+                                    borderColor: '#00FFFF',
+                                    backgroundColor: 'rgba(0, 255, 255, 0.1)',
+                                    fill: true,
+                                    tension: 0.4,
+                                    pointRadius: 2
+                                },
+                                {
+                                    label: 'Vibration',
+                                    data: dataVib,
+                                    borderColor: '#FFD700',
+                                    backgroundColor: 'transparent',
+                                    borderDash: [5, 5],
+                                    tension: 0.4,
+                                    pointRadius: 0
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { labels: { color: '#aaa' } }
+                            },
+                            scales: {
+                                x: { ticks: { color: '#666', maxTicksLimit: 6 }, grid: { display: false } },
+                                y: { ticks: { color: '#666' }, grid: { color: '#333' } }
+                            },
+                            animation: false
+                        }
+                    });
+                }
+
+            } catch (err) {
+                console.error(`Error loading chart for ${deviceId}:`, err);
+            }
+        }
+
+        // Auto refresh every 5 seconds
+        setInterval(loadAllData, 5000);
+        loadAllData();
+    </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Binary
+*.exe
+*.dll
+*.so
+*.dylib
+ews-app-linux
+ews-app-linux-sqlite
+
+# Logs
+*.log
+
+# Database
+*.db
+*.sqlite
+data/*.db
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies
+vendor/
+
+# Archives
+*.zip
+download/*.zip

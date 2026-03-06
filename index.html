@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EWS Dashboard - Banjarnegara</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', sans-serif; background: #121212; color: #eee; overflow: hidden; }
+        #map { height: 100vh; width: 100%; z-index: 1; }
+        
+        /* Modern Card Overlay */
+        .overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 380px;
+            background: rgba(20, 20, 20, 0.95);
+            padding: 24px;
+            border-radius: 16px;
+            z-index: 1000;
+            border: 1px solid #333;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        h1 { 
+            margin: 0; 
+            font-size: 1.2rem; 
+            font-weight: 700;
+            color: #fff; 
+            text-transform: uppercase; 
+            letter-spacing: 1px; 
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 16px;
+        }
+        h1 i { color: #00FFFF; }
+
+        /* Status Grid */
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .status-card {
+            background: #252525;
+            padding: 12px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #333;
+        }
+
+        .status-label { 
+            font-size: 0.75rem; 
+            color: #aaa; 
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .status-value { 
+            font-size: 1.1rem; 
+            font-weight: 600; 
+            color: #fff;
+        }
+        
+        .safe { color: #4ade80; }
+        .warning { color: #facc15; }
+        .critical { color: #f87171; animation: pulse 1.5s infinite; }
+        .offline { color: #9ca3af; }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* Device Select */
+        #device-select {
+            width: 100%;
+            padding: 12px;
+            background: #252525;
+            color: #fff;
+            border: 1px solid #333;
+            border-radius: 8px;
+            outline: none;
+            font-size: 0.9rem;
+            cursor: pointer;
+            appearance: none; /* Remove default arrow */
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23FFFFFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px top 50%;
+            background-size: 10px auto;
+        }
+        #device-select:focus { border-color: #00FFFF; }
+
+        /* Custom Marker Icons */
+        .custom-icon {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: transparent;
+            border: none;
+        }
+        .icon-pin {
+            font-size: 24px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+            transition: all 0.3s ease;
+        }
+        .icon-safe { color: #4ade80; }
+        .icon-warning { color: #facc15; }
+        .icon-critical { color: #f87171; animation: bounce 1s infinite; }
+        .icon-offline { color: #6b7280; }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        #chart-container {
+            height: 180px;
+            background: #252525;
+            border-radius: 12px;
+            padding: 10px;
+            border: 1px solid #333;
+        }
+
+        #last-update { 
+            font-size: 0.7rem; 
+            color: #666; 
+            text-align: center; 
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        /* Checkbox Style */
+        .layer-control {
+            background: #252525;
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid #333;
+        }
+        .layer-control h3 {
+            margin: 0 0 12px 0;
+            font-size: 0.85rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 8px;
+        }
+        .layer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .layer-item {
+            display: flex;
+            align-items: center;
+        }
+        .layer-item input {
+            accent-color: #00FFFF;
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        .layer-item label {
+            font-size: 0.8rem;
+            cursor: pointer;
+            color: #ddd;
+        }
+
+
+        /* Tooltip Style */
+        .dark-tooltip {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+        .leaflet-tooltip-left:before, .leaflet-tooltip-right:before {
+            border-left-color: rgba(0,0,0,0.8);
+            border-right-color: rgba(0,0,0,0.8);
+        }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            backdrop-filter: blur(5px);
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(0, 255, 255, 0.3);
+            border-top: 5px solid #00FFFF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #loading-text {
+            color: #00FFFF;
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        /* Navigation Buttons */
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .btn-nav {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            color: #00FFFF;
+            border: 1px solid #00FFFF;
+            padding: 8px;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        .btn-nav:hover {
+            background: #00FFFF;
+            color: #000;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <div id="loading-text">LOADING DATA...</div>
+    </div>
+    <div id="map"></div>
+    <div class="overlay">
+        <h1>
+            <a href="https://orion.clasnet.co.id" target="_blank" style="text-decoration:none; display:flex; align-items:center; gap:10px;">
+                <img src="/data/orion-light.png" alt="Orion Logo" style="height: 32px; filter: drop-shadow(0 0 4px rgba(0,255,255,0.3));">
+            </a>
+            <span style="border-left: 2px solid #333; padding-left: 10px; color: #fff;">DASHBOARD EWS</span>
+        </h1>
+        
+        <div class="nav-buttons">
+            <a href="/monitor" class="btn-nav"><i class="fa-solid fa-table-columns"></i> MONITOR</a>
+            <a href="/admin" class="btn-nav"><i class="fa-solid fa-gears"></i> ADMIN</a>
+            <a href="/about.html" class="btn-nav"><i class="fa-solid fa-circle-info"></i> ABOUT</a>
+        </div>
+        
+        <div>
+            <select id="device-select">
+                <option value="">Select Device...</option>
+            </select>
+        </div>
+
+        <div class="status-grid">
+            <div class="status-card" style="grid-column: span 2;">
+                <span class="status-label"><i class="fa-solid fa-microchip"></i> Device Name</span>
+                <span id="dev-name" class="status-value">-</span>
+            </div>
+
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-house-flood-water"></i> Water Level</span>
+                <span id="water-level" class="status-value">-</span>
+            </div>
+
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-hill-rockslide"></i> Vibration</span>
+                <span id="vibration" class="status-value">-</span>
+            </div>
+
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-battery-half"></i> Battery</span>
+                <span id="battery" class="status-value">-</span>
+            </div>
+
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-clock"></i> Updated</span>
+                <span id="last-update" class="status-value" style="font-size: 0.8rem; font-weight: 400;">-</span>
+            </div>
+
+            <!-- Visual Tilt Card -->
+            <div class="status-card" style="grid-column: span 2; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
+                <div>
+                    <span class="status-label"><i class="fa-solid fa-ruler-combined"></i> Tilt Angle</span>
+                    <span id="tilt-value" class="status-value" style="color: #FFD700;">-</span>
+                </div>
+                <div style="width: 80px; height: 80px; background: #333; border-radius: 50%; position: relative; border: 2px solid #555; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 10px #000;">
+                    <!-- Ground Line -->
+                    <div style="position: absolute; width: 100%; height: 2px; background: #666; top: 50%;"></div>
+                    <!-- Sensor Box -->
+                    <div id="tilt-visual" style="width: 40px; height: 40px; background: rgba(0,255,255,0.6); border: 2px solid #00FFFF; border-radius: 4px; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; justify-content: center; align-items: center; box-shadow: 0 0 10px rgba(0,255,255,0.4);">
+                        <i class="fa-solid fa-arrow-up" style="font-size: 24px; color: #FFFFFF; font-weight: 900; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8));"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="chart-container">
+            <canvas id="sensorChart"></canvas>
+        </div>
+
+        <div class="layer-control">
+            <h3>Map Layers</h3>
+            <div class="layer-grid">
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-admin" checked>
+                    <label for="layer-admin">Batas Admin</label>
+                </div>
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-buildings">
+                    <label for="layer-buildings">Bangunan</label>
+                </div>
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-roads">
+                    <label for="layer-roads">Jalan</label>
+                </div>
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-contour">
+                    <label for="layer-contour">Kontur</label>
+                </div>
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-soil">
+                    <label for="layer-soil">Tanah</label>
+                </div>
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-water">
+                    <label for="layer-water">Air</label>
+                </div>
+                <div class="layer-item">
+                    <input type="checkbox" id="layer-rivers">
+                    <label for="layer-rivers">Sungai</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Map Setup
+        const map = L.map('map').setView([-7.40, 109.70], 12); // Zoomed out slightly to see more
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 20
+        }).addTo(map);
+
+        // --- Layer Management ---
+        const layers = {};
+
+        // Helper to toggle layers
+        function toggleLayer(id, layer) {
+            const checkbox = document.getElementById(id);
+            checkbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    // Show loading if layer is large (contour or buildings)
+                    if (id === 'layer-contour' || id === 'layer-buildings') {
+                        document.getElementById('loading-overlay').style.display = 'flex';
+                        // Use setTimeout to allow UI to update before heavy processing
+                        setTimeout(() => {
+                            layer.addTo(map);
+                            document.getElementById('loading-overlay').style.display = 'none';
+                        }, 100);
+                    } else {
+                        layer.addTo(map);
+                    }
+                } else {
+                    map.removeLayer(layer);
+                }
+            });
+            // Initial state
+            if (checkbox.checked) layer.addTo(map);
+        }
+
+        // 1. Batas Administrasi (Existing)
+        fetch('/data/BATASADMINITRASI_AR.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.admin = L.geoJSON(data, {
+                    style: { color: "#555555", weight: 1, opacity: 0.6, fillOpacity: 0.1 },
+                    filter: function(feature) {
+                        // Filter out 'Titik 279' if it exists in properties
+                        if (feature.properties && feature.properties.Name === 'Titik 279') return false;
+                        return true;
+                    },
+                    onEachFeature: function(feature, layer) {
+                        if (feature.properties && feature.properties.Name) {
+                            layer.bindTooltip(feature.properties.Name, { direction: 'center', className: 'dark-tooltip', sticky: true });
+                            
+                            layer.on('mouseover', function(e) { 
+                                // Reset any previously highlighted layer first (safety check)
+                                if (window.highlightedLayer && window.highlightedLayer !== e.target) {
+                                    layers.admin.resetStyle(window.highlightedLayer);
+                                }
+                                window.highlightedLayer = e.target;
+
+                                e.target.setStyle({ weight: 2, color: '#00FFFF', opacity: 1 }); 
+                                e.target.bringToFront(); 
+                            });
+                            
+                            layer.on('mouseout', function(e) { 
+                                // Reset style to default
+                                layers.admin.resetStyle(e.target); 
+                                if (window.highlightedLayer === e.target) {
+                                    window.highlightedLayer = null;
+                                }
+                            });
+                        }
+                    }
+                });
+                
+                // Bind checkbox
+                const checkbox = document.getElementById('layer-admin');
+                checkbox.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        layers.admin.addTo(map);
+                    } else {
+                        map.removeLayer(layers.admin);
+                    }
+                });
+                // Initial load
+                if (checkbox.checked) layers.admin.addTo(map);
+            })
+            .catch(err => console.error('Admin GeoJSON Error:', err));
+
+        // 2. Buildings
+        fetch('/data/optimized/buildings_banjarnegara.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.buildings = L.geoJSON(data, {
+                    style: { color: "#cccccc", weight: 0.5, opacity: 0.5, fillOpacity: 0.3 }
+                });
+                toggleLayer('layer-buildings', layers.buildings);
+            })
+            .catch(err => console.error('Buildings Error:', err));
+
+        // 3. Roads (Jalan) - Styled by Type
+        fetch('/data/optimized/jalan.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.roads = L.geoJSON(data, {
+                    style: function(feature) {
+                        const type = feature.properties.type;
+                        if (type === 'primary' || type === 'trunk') return { color: "#ff9900", weight: 2, opacity: 0.8 };
+                        if (type === 'secondary') return { color: "#ffffff", weight: 1.5, opacity: 0.7 };
+                        return { color: "#666666", weight: 1, opacity: 0.5 };
+                    },
+                    onEachFeature: function(feature, layer) {
+                         if (feature.properties.name) layer.bindPopup(feature.properties.name);
+                    }
+                });
+                toggleLayer('layer-roads', layers.roads);
+            })
+            .catch(err => console.error('Roads Error:', err));
+
+        // 4. Contour (Ketinggian) - Color scale
+        function getColorForHeight(h) {
+            return h > 1000 ? '#800026' :
+                   h > 800  ? '#BD0026' :
+                   h > 600  ? '#E31A1C' :
+                   h > 400  ? '#FC4E2A' :
+                   h > 200  ? '#FD8D3C' :
+                   h > 100  ? '#FEB24C' :
+                   h > 50   ? '#FED976' :
+                              '#FFEDA0';
+        }
+
+        fetch('/data/optimized/kontur-banjarnegara.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.contour = L.geoJSON(data, {
+                    style: function(feature) {
+                        return {
+                            color: getColorForHeight(feature.properties.HEIGHT),
+                            weight: 1.5,
+                            opacity: 0.7
+                        };
+                    },
+                    onEachFeature: function(feature, layer) {
+                        layer.bindTooltip(`Height: ${feature.properties.HEIGHT}m`, { sticky: true });
+                    }
+                });
+                toggleLayer('layer-contour', layers.contour);
+            })
+            .catch(err => console.error('Contour Error:', err));
+
+        // 5. Soil (Tanah) - Categorical Colors
+        const soilColors = {};
+        function getColorForSoil(type) {
+            if (!soilColors[type]) {
+                // Generate random pastel color for new soil types
+                const hue = Math.floor(Math.random() * 360);
+                soilColors[type] = `hsl(${hue}, 70%, 60%)`;
+            }
+            return soilColors[type];
+        }
+
+        fetch('/data/optimized/tanah-jateng.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.soil = L.geoJSON(data, {
+                    style: function(feature) {
+                        return {
+                            color: getColorForSoil(feature.properties.MACAM_TANA),
+                            weight: 0,
+                            fillOpacity: 0.4
+                        };
+                    },
+                    onEachFeature: function(feature, layer) {
+                        layer.bindTooltip(`Soil: ${feature.properties.MACAM_TANA}`, { sticky: true });
+                    }
+                });
+                toggleLayer('layer-soil', layers.soil);
+            })
+            .catch(err => console.error('Soil Error:', err));
+
+        // 6. Water (Air Permukaan)
+        fetch('/data/banjarnegara-air-permukaan.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.water = L.geoJSON(data, {
+                    style: { color: "#00BFFF", weight: 1, fillOpacity: 0.6 }
+                });
+                toggleLayer('layer-water', layers.water);
+            })
+            .catch(err => console.error('Water Error:', err));
+
+        // 7. Rivers (Sungai)
+        fetch('/data/sungai.geojson')
+            .then(res => res.json())
+            .then(data => {
+                layers.rivers = L.geoJSON(data, {
+                    style: { color: "#1E90FF", weight: 2, opacity: 0.8 }
+                });
+                toggleLayer('layer-rivers', layers.rivers);
+            })
+            .catch(err => console.error('Rivers Error:', err));
+
+        const markers = {};
+        let devices = [];
+        let selectedDevice = null;
+        
+        // Load Device List
+        fetch('/api/v1/devices')
+            .then(res => res.json())
+            .then(data => {
+                devices = data || [];
+                const select = document.getElementById('device-select');
+                devices.forEach(dev => {
+                    const option = document.createElement('option');
+                    option.value = dev.device_id;
+                    option.textContent = dev.name;
+                    select.appendChild(option);
+
+                    // Add markers for all registered devices
+                    if (!markers[dev.device_id]) {
+                        // Determine initial icon based on sensor type (Using FontAwesome Disaster Icons)
+                        let iconClass = 'fa-satellite-dish'; // Default: Satellite
+                        const st = (dev.sensor_types || '').toLowerCase();
+                        
+                        if (st.includes('water') || st.includes('sungai') || st.includes('banjir')) {
+                            iconClass = 'fa-house-flood-water'; // 🌊 Flood Icon
+                        } else if (st.includes('vibration') || st.includes('landslide') || st.includes('tanah') || st.includes('longsor')) {
+                            iconClass = 'fa-hill-rockslide'; // ⛰️ Landslide Icon
+                        } else if (st.includes('weather') || st.includes('cuaca')) {
+                            iconClass = 'fa-cloud-showers-heavy'; // 🌧️ Weather Icon
+                        }
+
+                        // Create Custom Icon (Flat FontAwesome Pin)
+                        const icon = L.divIcon({
+                            className: 'custom-icon',
+                            html: `<i class="fa-solid fa-location-dot icon-pin icon-offline" style="font-size: 32px;"></i>`,
+                            iconSize: [32, 32],
+                            iconAnchor: [16, 32],
+                            popupAnchor: [0, -32]
+                        });
+
+                        markers[dev.device_id] = L.marker([dev.lat, dev.lon], { icon: icon }).addTo(map);
+                        markers[dev.device_id].bindPopup(`<b>${dev.name}</b><br>Status: Offline`);
+                        markers[dev.device_id].iconClass = iconClass; // Store base icon class
+                    }
+                });
+            });
+
+        // Chart Setup
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+        const sensorChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Water',
+                    data: [],
+                    borderColor: '#00FFFF',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.4
+                }, {
+                    label: 'Vibration',
+                    data: [],
+                    borderColor: '#FFD700',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { 
+                        display: true,
+                        grid: { color: '#333' },
+                        ticks: { color: '#888' } 
+                    }
+                },
+                animation: false
+            }
+        });
+
+        function updateMap() {
+            fetch('/api/v1/latest')
+                .then(response => response.json())
+                .then(dataList => {
+                    // dataList is now an array of latest telemetry for all devices
+                    if (!Array.isArray(dataList)) dataList = [dataList];
+
+                    dataList.forEach(data => {
+                        const { device_id, name, village, sensor_types, description, lat, lon, water_level, vibration, tilt, battery, timestamp } = data;
+
+                        const devName = name || device_id;
+
+                        // Check Offline Status (> 60 seconds)
+                        const lastSeen = new Date(timestamp).getTime();
+                        const now = new Date().getTime();
+                        const diffSeconds = (now - lastSeen) / 1000;
+                        const isOffline = diffSeconds > 60;
+
+                        // Logic Status
+                        let statusClass = 'safe';
+                        let statusText = 'SAFE';
+                        let statusColor = '#4ade80'; // Green
+
+                        if (isOffline) {
+                            statusClass = 'offline';
+                            statusText = 'OFFLINE';
+                            statusColor = '#9ca3af'; // Grey
+                        } else if (water_level > 700 || vibration > 800 || (tilt && tilt > 15)) {
+                            statusClass = 'critical';
+                            statusText = 'CRITICAL';
+                            statusColor = '#f87171'; // Red
+                        } else if (water_level > 500) {
+                            statusClass = 'warning';
+                            statusText = 'WARNING';
+                            statusColor = '#facc15'; // Yellow
+                        }
+
+                        // Determine Icon Class
+                        let baseIcon = markers[device_id] ? markers[device_id].iconClass : 'fa-satellite-dish';
+                        
+                        // Create Custom Icon
+                        const icon = L.divIcon({
+                            className: 'custom-icon',
+                            html: `<i class="fa-solid fa-location-dot icon-pin icon-${statusClass}" style="font-size: 32px;"></i>`,
+                            iconSize: [32, 32],
+                            iconAnchor: [16, 32],
+                            popupAnchor: [0, -32]
+                        });
+
+                        // Prepare Popup Content (Modern Table)
+                        let valuesHtml = '';
+                        // Icon mapping for values
+                        const waterIcon = 'fa-house-flood-water';
+                        const vibIcon = 'fa-hill-rockslide';
+                        const tiltIcon = 'fa-ruler-combined';
+
+                        if (water_level !== undefined && water_level > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${waterIcon}" style="width: 20px; text-align:center; color:#00FFFF;"></i> Water Level</td><td style="text-align:right; font-weight:bold;">${water_level}</td></tr>`;
+                        if (vibration !== undefined && vibration > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${vibIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Vibration</td><td style="text-align:right; font-weight:bold;">${vibration}</td></tr>`;
+                        if (tilt !== undefined && tilt > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${tiltIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Tilt</td><td style="text-align:right; font-weight:bold;">${tilt}°</td></tr>`;
+                        
+                        const popupContent = `
+                            <div style="font-family: 'Inter', sans-serif; font-size: 13px; min-width: 220px; color: #333;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 2px solid ${statusColor}; padding-bottom: 8px;">
+                                    <h3 style="margin: 0; font-size: 14px; font-weight: 700; display:flex; align-items:center; gap:6px;">
+                                        <i class="fa-solid ${baseIcon}" style="color:${statusColor}"></i> ${devName}
+                                    </h3>
+                                    <span style="background: ${statusColor}; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">${statusText}</span>
+                                </div>
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    <tr><td style="color: #666; padding: 4px 0;"><i class="fa-solid fa-map-pin" style="width: 20px; text-align:center;"></i> Loc:</td><td style="text-align:right;"><b>${village || '-'}</b></td></tr>
+                                    <tr><td style="color: #666; padding: 4px 0;"><i class="fa-solid fa-tag" style="width: 20px; text-align:center;"></i> Type:</td><td style="text-align:right;">${sensor_types || 'General'}</td></tr>
+                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #eee; margin: 6px 0;"></td></tr>
+                                    ${valuesHtml}
+                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #eee; margin: 6px 0;"></td></tr>
+                                    <tr><td style="color: #888; padding: 4px 0; font-size: 11px;"><i class="fa-regular fa-clock" style="width: 20px; text-align:center;"></i> Updated:</td><td style="text-align:right; font-size: 11px;">${new Date(timestamp).toLocaleTimeString()}</td></tr>
+                                </table>
+                            </div>
+                        `;
+
+                        // Update Marker
+                        if (markers[device_id]) {
+                            markers[device_id].setLatLng([lat, lon]);
+                            markers[device_id].setIcon(icon);
+                            
+                            if (markers[device_id].getPopup()) {
+                                markers[device_id].getPopup().setContent(popupContent);
+                            } else {
+                                markers[device_id].bindPopup(popupContent);
+                            }
+                        } else {
+                            // New device detected
+                            markers[device_id] = L.marker([lat, lon], { icon: icon }).addTo(map);
+                            markers[device_id].bindPopup(popupContent);
+                            markers[device_id].iconClass = baseIcon;
+                        }
+
+                        // Only update UI Panel & Chart if this is the selected device (or first one if none selected)
+                        const currentSelect = document.getElementById('device-select').value;
+                        if (currentSelect === device_id || (!currentSelect && dataList.indexOf(data) === 0)) {
+                            
+                            document.getElementById('dev-name').textContent = devName;
+                            
+                            const waterEl = document.getElementById('water-level');
+                            waterEl.innerHTML = `${water_level}`;
+                            waterEl.className = `status-value ${statusClass}`;
+
+                            const vibEl = document.getElementById('vibration');
+                            vibEl.textContent = vibration;
+                            vibEl.className = `status-value ${statusClass}`;
+
+                            // Update Tilt Visual
+                            const tiltVal = tilt || 0;
+                            document.getElementById('tilt-value').textContent = tiltVal + '°';
+                            document.getElementById('tilt-visual').style.transform = `rotate(${tiltVal}deg)`;
+                            // Change color if critical
+                            if (tiltVal > 15) {
+                                document.getElementById('tilt-visual').style.backgroundColor = 'rgba(255, 0, 0, 0.6)';
+                                document.getElementById('tilt-visual').style.borderColor = '#FF0000';
+                            } else {
+                                document.getElementById('tilt-visual').style.backgroundColor = 'rgba(0, 255, 255, 0.6)';
+                                document.getElementById('tilt-visual').style.borderColor = '#00FFFF';
+                            }
+
+                            document.getElementById('battery').textContent = battery + '%';
+                            document.getElementById('last-update').textContent = 'Last Update: ' + new Date(timestamp).toLocaleTimeString() + (isOffline ? ' (OFFLINE)' : '');
+
+
+                            // Update Chart (Push Live Data)
+                            // Note: We only push if we receive a *new* timestamp to avoid flatlining on same old data
+                            const lastLabel = sensorChart.data.labels[sensorChart.data.labels.length - 1];
+                            const newLabel = new Date(timestamp).toLocaleTimeString();
+                            
+                            if (lastLabel !== newLabel) {
+                                if (sensorChart.data.labels.length > 20) {
+                                    sensorChart.data.labels.shift();
+                                    sensorChart.data.datasets[0].data.shift();
+                                    sensorChart.data.datasets[1].data.shift();
+                                }
+                                sensorChart.data.labels.push(newLabel);
+                                sensorChart.data.datasets[0].data.push(water_level);
+                                sensorChart.data.datasets[1].data.push(vibration);
+                                sensorChart.update();
+                            }
+                        }
+                    });
+                })
+                .catch(err => console.error('Error:', err));
+        }
+
+        // Helper to load history
+        function loadHistory(deviceId) {
+            fetch(`/api/v1/history/${deviceId}`)
+                .then(res => res.json())
+                .then(history => {
+                    if (!Array.isArray(history)) return;
+                    
+                    // Reverse if needed (API returns desc? usually history is time series)
+                    // Assuming history is [latest, ..., oldest] or [oldest, ..., latest]
+                    // Ideally we want chronological order for chart
+                    history.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+                    const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString());
+                    const dataWater = history.map(h => h.water_level || 0);
+                    const dataVib = history.map(h => h.vibration || 0);
+
+                    sensorChart.data.labels = labels;
+                    sensorChart.data.datasets[0].data = dataWater;
+                    sensorChart.data.datasets[1].data = dataVib;
+                    sensorChart.update();
+                })
+                .catch(err => console.error("History Error:", err));
+        }
+
+        // Change Handler
+        document.getElementById('device-select').addEventListener('change', function(e) {
+            const deviceId = e.target.value;
+            if (deviceId) {
+                // Clear chart
+                sensorChart.data.labels = [];
+                sensorChart.data.datasets[0].data = [];
+                sensorChart.data.datasets[1].data = [];
+                sensorChart.update();
+                
+                // Fetch History
+                loadHistory(deviceId);
+                
+                // Trigger immediate update for current values
+                updateMap(); 
+            }
+        });
+
+        setInterval(updateMap, 1000);
+        updateMap();
+    </script>
+</body>
+</html>

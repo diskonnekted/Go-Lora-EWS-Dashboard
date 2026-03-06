@@ -1,0 +1,20 @@
+[Unit]
+Description=EWS Banjarnegara Backend
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/var/www/ews
+ExecStart=/var/www/ews/ews-app-linux
+Restart=always
+Environment="DB_HOST=localhost"
+Environment="DB_PORT=5432"
+Environment="DB_USER=postgres"
+Environment="DB_PASSWORD=your_db_password"
+Environment="DB_NAME=ews_db"
+Environment="API_KEY=YOUR_SECURE_KEY"
+Environment="PORT=9999"
+Environment="GIN_MODE=release"
+
+[Install]
+WantedBy=multi-user.target
