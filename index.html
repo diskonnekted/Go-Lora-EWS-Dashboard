@@ -257,6 +257,14 @@
             background: #00FFFF;
             color: #000;
         }
+        .lora-tooltip {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #00FF00;
+            color: #00FF00;
+            font-size: 0.7rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
@@ -277,8 +285,21 @@
             <a href="/monitor" class="btn-nav"><i class="fa-solid fa-table-columns"></i> MONITOR</a>
             <a href="/admin" class="btn-nav"><i class="fa-solid fa-gears"></i> ADMIN</a>
             <a href="/about.html" class="btn-nav"><i class="fa-solid fa-circle-info"></i> ABOUT</a>
+            <button onclick="toggleLoraPanel()" class="btn-nav" style="cursor:pointer; border:none;"><i class="fa-solid fa-network-wired"></i> LORA DEMO</button>
         </div>
         
+        <!-- LoRa Simulation Panel -->
+        <div id="lora-panel" style="display:none; background:#252525; padding:10px; border-radius:8px; border:1px solid #444; margin-bottom:15px;">
+            <h3 style="margin:0 0 10px 0; font-size:0.9rem; color:#00FFFF; border-bottom:1px solid #444; padding-bottom:5px;">LoRa Simulation</h3>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">
+                <button onclick="setLoraMode('gateway')" class="btn-nav" id="btn-add-gw"><i class="fa-solid fa-broadcast-tower"></i> Add Gateway</button>
+                <button onclick="setLoraMode('node')" class="btn-nav" id="btn-add-node"><i class="fa-solid fa-microchip"></i> Add Node</button>
+                <button onclick="setLoraMode('connect')" class="btn-nav" id="btn-connect" style="grid-column:span 2;"><i class="fa-solid fa-share-nodes"></i> Draw Connection</button>
+                <button onclick="clearLoraDemo()" class="btn-nav" style="grid-column:span 2; background:#552222; border-color:#ff4444;"><i class="fa-solid fa-trash"></i> Clear Demo</button>
+            </div>
+            <div id="lora-status" style="margin-top:8px; font-size:0.8rem; color:#aaa; font-style:italic;">Ready</div>
+        </div>
+
         <div>
             <select id="device-select">
                 <option value="">Select Device...</option>
@@ -368,8 +389,129 @@
     </div>
 
     <script>
+        // LoRa Simulation State
+        let loraMode = null; // 'gateway', 'node', 'connect'
+        let loraMarkers = [];
+        let loraLines = [];
+        let selectedMarker = null;
+
+        function toggleLoraPanel() {
+            const panel = document.getElementById('lora-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function setLoraMode(mode) {
+            loraMode = mode;
+            document.getElementById('lora-status').textContent = `Mode: ${mode.toUpperCase()} - Click on map`;
+            selectedMarker = null; // Reset selection
+            
+            // Reset button styles
+            ['btn-add-gw', 'btn-add-node', 'btn-connect'].forEach(id => {
+                document.getElementById(id).style.background = 'rgba(255, 255, 255, 0.1)';
+            });
+            
+            // Highlight active button
+            if (mode === 'gateway') document.getElementById('btn-add-gw').style.background = '#00AAAA';
+            if (mode === 'node') document.getElementById('btn-add-node').style.background = '#00AAAA';
+            if (mode === 'connect') document.getElementById('btn-connect').style.background = '#00AAAA';
+        }
+
+        function clearLoraDemo() {
+            loraMarkers.forEach(m => map.removeLayer(m));
+            loraLines.forEach(l => map.removeLayer(l));
+            loraMarkers = [];
+            loraLines = [];
+            loraMode = null;
+            document.getElementById('lora-status').textContent = 'Demo Cleared';
+        }
+
         // Map Setup
         const map = L.map('map').setView([-7.40, 109.70], 12); // Zoomed out slightly to see more
+        
+        // Map Click Handler for LoRa
+        map.on('click', function(e) {
+            if (!loraMode) return;
+
+            if (loraMode === 'gateway') {
+                const icon = L.divIcon({
+                    className: 'custom-icon',
+                    html: `<div style="text-align:center;">
+                            <i class="fa-solid fa-broadcast-tower" style="font-size:32px; color:#00FF00; filter:drop-shadow(0 0 5px #000);"></i>
+                            <div style="background:#000; color:#00FF00; padding:2px 4px; border-radius:4px; font-size:10px; margin-top:4px;">GATEWAY</div>
+                           </div>`,
+                    iconSize: [40, 50],
+                    iconAnchor: [20, 25]
+                });
+                const marker = L.marker(e.latlng, {icon: icon}).addTo(map);
+                marker.isLora = true;
+                marker.loraType = 'gateway';
+                marker.on('click', onLoraMarkerClick);
+                loraMarkers.push(marker);
+            } else if (loraMode === 'node') {
+                const icon = L.divIcon({
+                    className: 'custom-icon',
+                    html: `<div style="text-align:center;">
+                            <i class="fa-solid fa-microchip" style="font-size:24px; color:#00FFFF; filter:drop-shadow(0 0 5px #000);"></i>
+                            <div style="background:#000; color:#00FFFF; padding:2px 4px; border-radius:4px; font-size:10px; margin-top:4px;">DEMO</div>
+                           </div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20]
+                });
+                const marker = L.marker(e.latlng, {icon: icon}).addTo(map);
+                marker.isLora = true;
+                marker.loraType = 'node';
+                marker.on('click', onLoraMarkerClick);
+                loraMarkers.push(marker);
+            }
+        });
+
+        function onLoraMarkerClick(e) {
+            if (loraMode !== 'connect') return;
+            
+            const clickedMarker = e.target;
+            
+            if (!selectedMarker) {
+                selectedMarker = clickedMarker;
+                document.getElementById('lora-status').textContent = 'Select target to connect...';
+                // Optional: Highlight selected marker
+            } else {
+                // Calculate Distance
+                const startLatLng = selectedMarker.getLatLng();
+                const endLatLng = clickedMarker.getLatLng();
+                const distanceMeters = startLatLng.distanceTo(endLatLng);
+                let distText = Math.round(distanceMeters) + ' m';
+                if (distanceMeters > 1000) {
+                    distText = (distanceMeters / 1000).toFixed(2) + ' km';
+                }
+
+                // Draw line
+                const line = L.polyline([startLatLng, endLatLng], {
+                    color: '#00FF00',
+                    weight: 2,
+                    dashArray: '5, 10',
+                    opacity: 0.7
+                }).addTo(map);
+                
+                // Add Distance Label (Tooltip on center of line)
+                const centerLat = (startLatLng.lat + endLatLng.lat) / 2;
+                const centerLng = (startLatLng.lng + endLatLng.lng) / 2;
+                
+                line.bindTooltip(distText, {
+                    permanent: true, 
+                    direction: 'center', 
+                    className: 'lora-tooltip'
+                }).openTooltip(L.latLng(centerLat, centerLng));
+
+                loraLines.push(line);
+                
+                selectedMarker = null;
+                document.getElementById('lora-status').textContent = 'Connected! Select next start point...';
+            }
+            
+            // Stop map propagation
+            L.DomEvent.stopPropagation(e);
+        }
+
         L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
             attribution: '&copy; OpenStreetMap &copy; CARTO',
             subdomains: 'abcd',
