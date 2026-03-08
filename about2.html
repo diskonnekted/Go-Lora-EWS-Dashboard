@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About - Banjarnegara EWS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background: #121212; color: #eee; }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        h1, h2, h3 { color: #fff; }
+        h1 { border-bottom: 2px solid #00FFFF; padding-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+        h2 { color: #00FFFF; margin-top: 30px; font-size: 1.5rem; }
+        
+        p { line-height: 1.6; color: #ccc; }
+        
+        .card {
+            background: #1e1e1e;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid #333;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .download-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .download-item {
+            background: #252525;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            transition: transform 0.2s;
+        }
+        .download-item:hover { transform: translateY(-3px); border-color: #00FFFF; }
+        
+        .download-title { font-weight: bold; color: #fff; margin-bottom: 8px; display: block; }
+        .download-desc { font-size: 0.9rem; color: #aaa; margin-bottom: 15px; display: block; }
+        
+        .btn-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #00FFFF;
+            color: #000;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: opacity 0.2s;
+        }
+        .btn-download:hover { opacity: 0.8; }
+
+        .btn-back {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #aaa;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+        .btn-back:hover { color: #fff; }
+
+        code { background: #333; padding: 2px 6px; border-radius: 4px; color: #facc15; font-family: monospace; }
+        
+        ol, ul { padding-left: 20px; color: #ccc; }
+        li { margin-bottom: 8px; }
+
+        .wiring-diagram {
+            background: #000;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            color: #0f0;
+            white-space: pre-wrap;
+            font-size: 0.85rem;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <a href="/" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Kembali ke Dashboard</a>
+
+    <div style="text-align: center; margin-bottom: 30px;">
+        <a href="https://orion.clasnet.co.id" target="_blank">
+            <img src="/data/orion-light.png" alt="Orion Logo" style="height: 60px; filter: drop-shadow(0 0 8px rgba(0,255,255,0.4));">
+        </a>
+    </div>
+
+    <h1><i class="fa-solid fa-circle-info"></i> Tentang Aplikasi EWS</h1>
+
+    <div class="card">
+        <h2><i class="fa-solid fa-satellite-dish"></i> Sistem Peringatan Dini Banjarnegara</h2>
+        <p>
+            Aplikasi ini adalah sistem monitoring bencana alam real-time yang dirancang untuk mendeteksi potensi 
+            <strong>Banjir (Water Level)</strong> dan <strong>Tanah Longsor (Landslide)</strong>. 
+            Sistem ini menggunakan jaringan sensor IoT (Internet of Things) berbasis ESP32 dan ESP8266 yang tersebar di titik-titik rawan.
+        </p>
+        <p>
+            Data dari sensor dikirimkan setiap 10-60 detik ke server pusat dan ditampilkan dalam bentuk peta interaktif serta grafik historis.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2><i class="fa-solid fa-download"></i> Download Firmware Sensor</h2>
+        <p>Pilih firmware yang sesuai dengan perangkat keras (Hardware) yang Anda gunakan:</p>
+        
+        <div class="download-grid">
+            <!-- Item 1 -->
+            <div class="download-item">
+                <span class="download-title"><i class="fa-solid fa-water"></i> ESP32 Water Level (SoftAP)</span>
+                <span class="download-desc">Untuk sensor air VL53L1X dengan fitur konfigurasi WiFi lewat HP.</span>
+                <a href="/download/esp32_wroom_softap.zip" class="btn-download"><i class="fa-solid fa-file-zipper"></i> Download .ZIP</a>
+            </div>
+
+            <!-- Item 2 -->
+            <div class="download-item">
+                <span class="download-title"><i class="fa-solid fa-hill-rockslide"></i> ESP8266 Landslide (MPU6050)</span>
+                <span class="download-desc">Untuk NodeMCU ESP8266 dengan sensor MPU6050 (Tilt & Getaran).</span>
+                <a href="/download/esp8266_landslide_mpu6050.zip" class="btn-download"><i class="fa-solid fa-file-zipper"></i> Download .ZIP</a>
+            </div>
+
+            <!-- Item 3 -->
+            <div class="download-item">
+                <span class="download-title"><i class="fa-solid fa-house-crack"></i> ESP32 Vibration (Digital)</span>
+                <span class="download-desc">Sensor getaran hemat energi menggunakan modul SW-420/SW-18010P.</span>
+                <a href="/download/esp32_vibration_do_only.zip" class="btn-download"><i class="fa-solid fa-file-zipper"></i> Download .ZIP</a>
+            </div>
+
+             <!-- Item 4 -->
+             <div class="download-item">
+                <span class="download-title"><i class="fa-solid fa-ruler-vertical"></i> ESP32 Ultrasonic Standard</span>
+                <span class="download-desc">Sensor air standar menggunakan HC-SR04 dan ESP32.</span>
+                <a href="/download/esp32_sensor_new.zip" class="btn-download"><i class="fa-solid fa-file-zipper"></i> Download .ZIP</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2><i class="fa-solid fa-wrench"></i> Cara Setup Perangkat</h2>
+        
+        <h3>Langkah 1: Persiapan Hardware</h3>
+        <p>Siapkan komponen berikut sesuai tipe sensor yang akan dibuat:</p>
+        <ul>
+            <li>Microcontroller: <strong>ESP32 DevKit V1</strong> atau <strong>NodeMCU ESP8266 (Amica/Lolin)</strong>.</li>
+            <li>Sensor: <strong>VL53L1X</strong> (Jarak Laser), <strong>MPU6050</strong> (Gyro/Accel), atau <strong>SW-420</strong> (Getaran).</li>
+            <li>Kabel Jumper & Breadboard/PCB.</li>
+            <li>Kabel Micro-USB untuk upload program.</li>
+        </ul>
+
+        <h3>Langkah 2: Instalasi Software</h3>
+        <ol>
+            <li>Download & Install <strong>Arduino IDE</strong> terbaru.</li>
+            <li>Buka Arduino IDE, masuk ke <code>File > Preferences</code>.</li>
+            <li>Tambahkan URL Board Manager: <code>https://dl.espressif.com/dl/package_esp32_index.json</code></li>
+            <li>Buka <code>Tools > Board > Board Manager</code>, cari dan install <strong>esp32</strong> atau <strong>esp8266</strong>.</li>
+            <li>Install Library yang dibutuhkan via <code>Sketch > Include Library > Manage Libraries</code>:
+                <ul>
+                    <li><code>ArduinoJson</code></li>
+                    <li><code>WiFiManager</code> (by tzapu)</li>
+                    <li><code>Adafruit MPU6050</code> (jika pakai sensor longsor)</li>
+                    <li><code>VL53L1X</code> (jika pakai sensor air laser)</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h3>Langkah 3: Upload & Konfigurasi</h3>
+        <ol>
+            <li>Download file .ZIP di atas, ekstrak, dan buka file <code>.ino</code> nya.</li>
+            <li>Hubungkan ESP32/ESP8266 ke PC dengan kabel USB.</li>
+            <li>Pilih Board dan Port yang sesuai di menu Tools.</li>
+            <li>Klik tombol <strong>Upload (➡️)</strong>.</li>
+            <li>Setelah selesai, perangkat akan restart.</li>
+            <li><strong>Khusus versi SoftAP:</strong>
+                <ul>
+                    <li>Cari WiFi bernama <code>EWS-SETUP</code> atau <code>EWS-GATEWAY</code> di HP Anda.</li>
+                    <li>Konek ke WiFi tersebut (biasanya tanpa password atau password standar).</li>
+                    <li>Buka browser, akses <code>192.168.4.1</code> atau <code>192.168.2.1</code>.</li>
+                    <li>Masukkan SSID WiFi rumah/kantor, Password, dan Server URL.</li>
+                    <li>Klik Save, alat akan restart dan mulai mengirim data.</li>
+                </ul>
+            </li>
+        </ol>
+    </div>
+    
+    <div class="card" style="text-align: center; color: #666; font-size: 0.9rem;">
+        &copy; 2026 Banjarnegara Early Warning System.<br>
+        Developed by <a href="https://orion.clasnet.co.id" target="_blank" style="color: #00FFFF; text-decoration: none;">Orion Constellis</a> for Masyarakat Banjarnegara.
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -146,42 +146,96 @@
             font-weight: 500;
         }
 
-        /* Checkbox Style */
-        .layer-control {
-            background: #252525;
-            padding: 16px;
-            border-radius: 12px;
-            border: 1px solid #333;
+        /* Zoom Control Styling */
+        .leaflet-control-zoom {
+            border: 1px solid #333 !important;
+            background: #1a1a1a !important;
+            border-radius: 8px !important;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
         }
+        .leaflet-control-zoom a {
+            background: #1a1a1a !important;
+            color: #00FFFF !important;
+            border-bottom: 1px solid #333 !important;
+            transition: all 0.2s;
+        }
+        .leaflet-control-zoom a:hover {
+            background: #333 !important;
+            color: #fff !important;
+        }
+        .leaflet-control-zoom a:last-child {
+            border-bottom: none !important;
+        }
+        .leaflet-control-zoom-in { border-top-left-radius: 8px !important; border-top-right-radius: 8px !important; }
+        .leaflet-control-zoom-out { border-bottom-left-radius: 8px !important; border-bottom-right-radius: 8px !important; }
+
+        /* Left Sidebar for Map Layers */
+        .left-sidebar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 220px;
+            background: rgba(20, 20, 20, 0.95);
+            padding: 15px;
+            border-radius: 12px;
+            z-index: 1000;
+            border: 1px solid #333;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            /* Ensure it is visible */
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Checkbox Style - Compact */
         .layer-control h3 {
-            margin: 0 0 12px 0;
-            font-size: 0.85rem;
-            color: #888;
+            margin: 0 0 10px 0;
+            font-size: 0.9rem;
+            color: #00FFFF;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             border-bottom: 1px solid #444;
             padding-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
         .layer-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
+            display: flex;
+            flex-direction: column;
             gap: 8px;
         }
         .layer-item {
             display: flex;
             align-items: center;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
         }
+        .layer-item:last-child { border-bottom: none; }
+        
         .layer-item input {
             accent-color: #00FFFF;
-            margin-right: 8px;
+            margin-right: 10px;
             cursor: pointer;
+            width: 16px;
+            height: 16px;
         }
         .layer-item label {
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             cursor: pointer;
             color: #ddd;
+            flex: 1;
         }
-
+        .layer-item i {
+            width: 20px;
+            text-align: center;
+            color: #888;
+            margin-right: 5px;
+            font-size: 0.8rem;
+        }
 
         /* Tooltip Style */
         .dark-tooltip {
@@ -236,27 +290,36 @@
 
         /* Navigation Buttons */
         .nav-buttons {
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             gap: 10px;
             margin-bottom: 20px;
         }
         .btn-nav {
-            flex: 1;
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
             color: #00FFFF;
-            border: 1px solid #00FFFF;
-            padding: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            padding: 10px;
             text-align: center;
             text-decoration: none;
-            border-radius: 6px;
+            border-radius: 8px;
             font-size: 0.8rem;
-            font-weight: bold;
-            transition: all 0.3s;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .btn-nav:hover {
-            background: #00FFFF;
-            color: #000;
+            background: rgba(0, 255, 255, 0.1);
+            border-color: #00FFFF;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
+            transform: translateY(-2px);
         }
+        .btn-nav i { font-size: 1rem; }
         .lora-tooltip {
             background: rgba(0, 0, 0, 0.7);
             border: 1px solid #00FF00;
@@ -265,27 +328,156 @@
             padding: 2px 4px;
             border-radius: 4px;
         }
+
+        /* Dark Theme Popup Overrides */
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: #1a1a1a;
+            color: #eee;
+            border: 1px solid #333;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+            border-radius: 12px;
+        }
+        .leaflet-popup-content {
+            margin: 16px;
+            line-height: 1.5;
+        }
+        .leaflet-container a.leaflet-popup-close-button {
+            color: #888;
+            font-size: 18px;
+            padding: 8px 8px 0 0;
+        }
+        .leaflet-container a.leaflet-popup-close-button:hover {
+            color: #00FFFF;
+        }
     </style>
 </head>
 <body>
+    <div id="disclaimer-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(8px);">
+        <div style="background: #1a1a1a; padding: 30px; border-radius: 12px; width: 500px; border: 1px solid #333; box-shadow: 0 0 50px rgba(0,255,255,0.1); text-align: center;">
+            <img src="/data/orion-light.png" alt="Orion Logo" style="height: 60px; margin-bottom: 20px; filter: drop-shadow(0 0 10px rgba(0,255,255,0.3));">
+            <h2 style="color: #00FFFF; margin: 0 0 15px 0; font-size: 1.5rem; text-transform: uppercase;">PERINGATAN & PENAFIAN</h2>
+            <div style="color: #ccc; font-size: 0.9rem; line-height: 1.6; margin-bottom: 20px; text-align: justify; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
+                <p style="margin-top: 0;"><strong>Aplikasi Dashboard EWS ini adalah properti intelektual milik Orion Constellis.</strong></p>
+                <p>Data dan informasi yang disajikan dalam sistem ini bersifat rahasia dan hanya diperuntukkan bagi personel yang berwenang. Segala bentuk penggunaan, penyalinan, distribusi, atau manipulasi data tanpa izin tertulis adalah dilarang keras dan dapat dikenakan sanksi hukum.</p>
+                <p style="margin-bottom: 0;">Orion Constellis <strong>TIDAK BERTANGGUNG JAWAB</strong> atas segala bentuk penyalahgunaan, kerugian materiil maupun immateriil, atau konsekuensi lain yang timbul akibat penggunaan data dari aplikasi ini secara tidak bertanggung jawab.</p>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px;">
+                <input type="checkbox" id="agree-check" style="width: 18px; height: 18px; accent-color: #00FFFF; cursor: pointer;">
+                <label for="agree-check" style="color: #fff; cursor: pointer; font-size: 0.9rem;">Saya mengerti dan menyetujui ketentuan di atas.</label>
+            </div>
+            <button id="btn-enter" onclick="acceptDisclaimer()" disabled style="background: #333; color: #777; border: 1px solid #444; padding: 12px 30px; border-radius: 6px; font-weight: bold; cursor: not-allowed; transition: all 0.3s;">MASUK DASHBOARD</button>
+        </div>
+    </div>
+
+    <div id="cctv-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 9999; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px);">
+        <div style="background: #1a1a1a; padding: 20px; border-radius: 12px; width: 90%; max-width: 800px; border: 1px solid #333; box-shadow: 0 0 50px rgba(0,255,255,0.2); display: flex; flex-direction: column; align-items: center;">
+            <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px;">
+                <h2 id="cctv-title" style="color: #00FFFF; margin: 0; font-size: 1.2rem; text-transform: uppercase; display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-video"></i> LIVE STREAM
+                </h2>
+                <button onclick="closeCCTV()" style="background: transparent; border: none; color: #ff4444; font-size: 1.5rem; cursor: pointer; transition: transform 0.2s;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div style="width: 100%; background: #000; border-radius: 8px; overflow: hidden; position: relative; min-height: 240px; display: flex; justify-content: center; align-items: center;">
+                <div id="cctv-loader" style="color: #00FFFF; position: absolute;">CONNECTING...</div>
+                <img id="cctv-feed" src="" alt="Live Feed" style="width: 100%; height: auto; display: block; position: relative; z-index: 2;" onerror="this.style.display='none'; document.getElementById('cctv-error').style.display='block';">
+                <div id="cctv-error" style="display: none; color: #ff4444; text-align: center; position: absolute; z-index: 1;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size: 3rem; margin-bottom: 10px;"></i><br>
+                    SIGNAL LOST / OFFLINE
+                </div>
+            </div>
+            
+            <div style="margin-top: 15px; color: #666; font-size: 0.8rem; width: 100%; text-align: left;">
+                <i class="fa-solid fa-circle-info"></i> Pastikan perangkat terhubung ke jaringan yang sama atau memiliki IP publik.
+            </div>
+        </div>
+    </div>
+
     <div id="loading-overlay">
         <div class="spinner"></div>
         <div id="loading-text">LOADING DATA...</div>
     </div>
     <div id="map"></div>
+    
+    <!-- Left Sidebar: Map Layers -->
+    <div class="left-sidebar layer-control">
+        <h3><i class="fa-solid fa-map"></i> Basemap</h3>
+        <div class="layer-grid" style="margin-bottom: 15px;">
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-dark" checked onclick="switchBasemap('dark')">
+                <i class="fa-solid fa-moon"></i>
+                <label for="base-dark">Dark Mode</label>
+            </div>
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-satellite" onclick="switchBasemap('satellite')">
+                <i class="fa-solid fa-satellite"></i>
+                <label for="base-satellite">Satellite (Esri)</label>
+            </div>
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-hybrid" onclick="switchBasemap('hybrid')">
+                <i class="fa-solid fa-earth-asia"></i>
+                <label for="base-hybrid">Hybrid</label>
+            </div>
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-osm" onclick="switchBasemap('osm')">
+                <i class="fa-solid fa-map"></i>
+                <label for="base-osm">OpenStreetMap</label>
+            </div>
+        </div>
+
+        <h3><i class="fa-solid fa-layer-group"></i> Overlays</h3>
+        <div class="layer-grid">
+            <div class="layer-item">
+                <input type="checkbox" id="layer-admin" checked>
+                <i class="fa-regular fa-map"></i>
+                <label for="layer-admin">Batas Admin</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-buildings">
+                <i class="fa-solid fa-building"></i>
+                <label for="layer-buildings">Bangunan</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-roads">
+                <i class="fa-solid fa-road"></i>
+                <label for="layer-roads">Jalan</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-contour">
+                <i class="fa-solid fa-mountain"></i>
+                <label for="layer-contour">Kontur</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-soil">
+                <i class="fa-solid fa-cubes-stacked"></i>
+                <label for="layer-soil">Tanah</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-water">
+                <i class="fa-solid fa-water"></i>
+                <label for="layer-water">Air</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-rivers">
+                <i class="fa-solid fa-water" style="transform: rotate(90deg);"></i>
+                <label for="layer-rivers">Sungai</label>
+            </div>
+        </div>
+    </div>
     <div class="overlay">
         <h1>
             <a href="https://orion.clasnet.co.id" target="_blank" style="text-decoration:none; display:flex; align-items:center; gap:10px;">
-                <img src="/data/orion-light.png" alt="Orion Logo" style="height: 32px; filter: drop-shadow(0 0 4px rgba(0,255,255,0.3));">
+                <img src="/data/orion.jpg" onerror="this.src='/data/orion-light.png'" alt="Orion Logo" style="height: 40px; border-radius: 4px;">
             </a>
-            <span style="border-left: 2px solid #333; padding-left: 10px; color: #fff;">DASHBOARD EWS</span>
+            <span style="border-left: 2px solid #333; padding-left: 10px; color: #fff; font-size: 1.1rem;">DASHBOARD EWS</span>
         </h1>
         
         <div class="nav-buttons">
-            <a href="/monitor" class="btn-nav"><i class="fa-solid fa-table-columns"></i> MONITOR</a>
-            <a href="/admin" class="btn-nav"><i class="fa-solid fa-gears"></i> ADMIN</a>
-            <a href="/about.html" class="btn-nav"><i class="fa-solid fa-circle-info"></i> ABOUT</a>
-            <button onclick="toggleLoraPanel()" class="btn-nav" style="cursor:pointer; border:none;"><i class="fa-solid fa-network-wired"></i> LORA DEMO</button>
+            <a href="/monitor" class="btn-nav"><i class="fa-solid fa-table-columns"></i> Monitor</a>
+            <a href="/test_los" class="btn-nav" target="_blank"><i class="fa-solid fa-tower-cell"></i> Check LoS</a>
+            <button onclick="toggleLoraPanel()" class="btn-nav" style="cursor:pointer;"><i class="fa-solid fa-network-wired"></i> LoRa Demo</button>
+            <a href="/admin" class="btn-nav"><i class="fa-solid fa-gears"></i> Admin</a>
+            <a href="/about.html" class="btn-nav" style="grid-column: span 2;"><i class="fa-solid fa-circle-info"></i> About System</a>
         </div>
         
         <!-- LoRa Simulation Panel -->
@@ -332,6 +524,12 @@
                 <span id="last-update" class="status-value" style="font-size: 0.8rem; font-weight: 400;">-</span>
             </div>
 
+            <!-- Soil Moisture Card -->
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-droplet"></i> Soil Moisture</span>
+                <span id="soil-moisture" class="status-value" style="color: #00FF00;">-</span>
+            </div>
+
             <!-- Visual Tilt Card -->
             <div class="status-card" style="grid-column: span 2; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
                 <div>
@@ -353,42 +551,108 @@
             <canvas id="sensorChart"></canvas>
         </div>
 
-        <div class="layer-control">
-            <h3>Map Layers</h3>
-            <div class="layer-grid">
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-admin" checked>
-                    <label for="layer-admin">Batas Admin</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-buildings">
-                    <label for="layer-buildings">Bangunan</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-roads">
-                    <label for="layer-roads">Jalan</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-contour">
-                    <label for="layer-contour">Kontur</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-soil">
-                    <label for="layer-soil">Tanah</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-water">
-                    <label for="layer-water">Air</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-rivers">
-                    <label for="layer-rivers">Sungai</label>
-                </div>
-            </div>
-        </div>
+
     </div>
 
     <script>
+        // Disclaimer Logic
+        function checkDisclaimer() {
+            if (!localStorage.getItem('disclaimerAccepted')) {
+                document.getElementById('disclaimer-modal').style.display = 'flex';
+            } else {
+                document.getElementById('disclaimer-modal').style.display = 'none';
+            }
+        }
+
+        function acceptDisclaimer() {
+            localStorage.setItem('disclaimerAccepted', 'true');
+            document.getElementById('disclaimer-modal').style.display = 'none';
+        }
+
+        // CCTV Functions
+        let cctvInterval = null;
+
+        function openCCTV(url, name, deviceId) {
+            const modal = document.getElementById('cctv-modal');
+            const img = document.getElementById('cctv-feed');
+            const title = document.getElementById('cctv-title');
+            const errorMsg = document.getElementById('cctv-error');
+            const loader = document.getElementById('cctv-loader');
+            
+            // Reset state
+            img.style.display = 'block';
+            errorMsg.style.display = 'none';
+            loader.style.display = 'block';
+            
+            // Clear any existing interval
+            if (cctvInterval) clearInterval(cctvInterval);
+
+            // Handle PUSH mode or Direct Stream
+            if (url === 'PUSH' || url === 'push') {
+                title.innerHTML = `<i class="fa-solid fa-camera"></i> ${name} (Snapshot)`;
+                
+                // Function to refresh image
+                const refreshImage = () => {
+                    const timestamp = new Date().getTime();
+                    // Try to load image
+                    const tempImg = new Image();
+                    tempImg.onload = () => {
+                        img.src = `/data/camera/${deviceId}.jpg?t=${timestamp}`;
+                        loader.style.display = 'none';
+                        errorMsg.style.display = 'none';
+                    };
+                    tempImg.onerror = () => {
+                        // Only show error if it's the first load or persistent failure logic could be added
+                        // For now, keep showing loader or last image
+                         if (img.src === '') {
+                             img.style.display = 'none';
+                             errorMsg.style.display = 'block';
+                             loader.style.display = 'none';
+                         }
+                    };
+                    tempImg.src = `/data/camera/${deviceId}.jpg?t=${timestamp}`;
+                };
+
+                refreshImage(); // Initial load
+                cctvInterval = setInterval(refreshImage, 5000); // Refresh every 5 seconds
+
+            } else {
+                // Direct Stream (MJPEG)
+                img.src = url;
+                title.innerHTML = `<i class="fa-solid fa-video"></i> ${name}`;
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeCCTV() {
+            const modal = document.getElementById('cctv-modal');
+            const img = document.getElementById('cctv-feed');
+            img.src = ''; // Stop stream to save bandwidth
+            if (cctvInterval) clearInterval(cctvInterval);
+            modal.style.display = 'none';
+        }
+
+        document.getElementById('agree-check').addEventListener('change', function(e) {
+            const btn = document.getElementById('btn-enter');
+            if (e.target.checked) {
+                btn.disabled = false;
+                btn.style.background = '#00FFFF';
+                btn.style.color = '#000';
+                btn.style.cursor = 'pointer';
+                btn.style.boxShadow = '0 0 15px rgba(0,255,255,0.5)';
+            } else {
+                btn.disabled = true;
+                btn.style.background = '#333';
+                btn.style.color = '#777';
+                btn.style.cursor = 'not-allowed';
+                btn.style.boxShadow = 'none';
+            }
+        });
+
+        // Run check on load
+        checkDisclaimer();
+
         // LoRa Simulation State
         let loraMode = null; // 'gateway', 'node', 'connect'
         let loraMarkers = [];
@@ -426,9 +690,74 @@
         }
 
         // Map Setup
-        const map = L.map('map').setView([-7.40, 109.70], 12); // Zoomed out slightly to see more
+        const map = L.map('map', {
+            zoomControl: true // Enable default zoom control (we'll style it)
+        }).setView([-7.40, 109.70], 12); 
         
-        // Map Click Handler for LoRa
+        // Remove default zoom control to reposition or restyle if needed, 
+        // but since user asked for it, default is fine with CSS overrides above.
+        // Actually, let's move it to top-left to avoid overlap with overlay if needed, 
+        // but bottom-right is standard.
+        map.zoomControl.setPosition('bottomright');
+
+        // Basemaps
+        const basemaps = {
+            'dark': L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 20
+            }),
+            'satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+            }),
+            'hybrid': L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps'
+            }),
+            'osm': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            })
+        };
+
+        // Add default basemap
+        basemaps['dark'].addTo(map);
+
+        function switchBasemap(type) {
+            // Remove all basemaps
+            Object.values(basemaps).forEach(layer => map.removeLayer(layer));
+            // Add selected
+            if (basemaps[type]) basemaps[type].addTo(map);
+        }
+
+        // --- Layer Management ---
+        const layers = {};
+
+        // Helper to toggle layers
+        function toggleLayer(id, layer) {
+            const checkbox = document.getElementById(id);
+            if (!checkbox) return; // Guard clause
+            
+            checkbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    // Show loading if layer is large (contour or buildings)
+                    if (id === 'layer-contour' || id === 'layer-buildings') {
+                        document.getElementById('loading-overlay').style.display = 'flex';
+                        // Use setTimeout to allow UI to update before heavy processing
+                        setTimeout(() => {
+                            layer.addTo(map);
+                            document.getElementById('loading-overlay').style.display = 'none';
+                        }, 100);
+                    } else {
+                        layer.addTo(map);
+                    }
+                } else {
+                    map.removeLayer(layer);
+                }
+            });
+            // Initial state
+            if (checkbox.checked) layer.addTo(map);
+        }
+
+        // Map Click Handler for LoRa (Moved down to ensure map variable is ready)
         map.on('click', function(e) {
             if (!loraMode) return;
 
@@ -510,39 +839,6 @@
             
             // Stop map propagation
             L.DomEvent.stopPropagation(e);
-        }
-
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 20
-        }).addTo(map);
-
-        // --- Layer Management ---
-        const layers = {};
-
-        // Helper to toggle layers
-        function toggleLayer(id, layer) {
-            const checkbox = document.getElementById(id);
-            checkbox.addEventListener('change', (e) => {
-                if (e.target.checked) {
-                    // Show loading if layer is large (contour or buildings)
-                    if (id === 'layer-contour' || id === 'layer-buildings') {
-                        document.getElementById('loading-overlay').style.display = 'flex';
-                        // Use setTimeout to allow UI to update before heavy processing
-                        setTimeout(() => {
-                            layer.addTo(map);
-                            document.getElementById('loading-overlay').style.display = 'none';
-                        }, 100);
-                    } else {
-                        layer.addTo(map);
-                    }
-                } else {
-                    map.removeLayer(layer);
-                }
-            });
-            // Initial state
-            if (checkbox.checked) layer.addTo(map);
         }
 
         // 1. Batas Administrasi (Existing)
@@ -801,12 +1097,12 @@
                     if (!Array.isArray(dataList)) dataList = [dataList];
 
                     dataList.forEach(data => {
-                        const { device_id, name, village, sensor_types, description, lat, lon, water_level, vibration, tilt, battery, timestamp } = data;
+                        const { device_id, name, village, camera_url, sensor_types, description, lat, lon, water_level, vibration, tilt, battery, timestamp } = data;
 
                         const devName = name || device_id;
 
                         // Check Offline Status (> 60 seconds)
-                        const lastSeen = new Date(timestamp).getTime();
+                        const lastSeen = timestamp ? new Date(timestamp).getTime() : 0;
                         const now = new Date().getTime();
                         const diffSeconds = (now - lastSeen) / 1000;
                         const isOffline = diffSeconds > 60;
@@ -852,23 +1148,41 @@
                         if (water_level !== undefined && water_level > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${waterIcon}" style="width: 20px; text-align:center; color:#00FFFF;"></i> Water Level</td><td style="text-align:right; font-weight:bold;">${water_level}</td></tr>`;
                         if (vibration !== undefined && vibration > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${vibIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Vibration</td><td style="text-align:right; font-weight:bold;">${vibration}</td></tr>`;
                         if (tilt !== undefined && tilt > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${tiltIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Tilt</td><td style="text-align:right; font-weight:bold;">${tilt}°</td></tr>`;
+                        if (data.soil_moisture !== undefined && data.soil_moisture > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid fa-droplet" style="width: 20px; text-align:center; color:#00FF00;"></i> Soil</td><td style="text-align:right; font-weight:bold; color:#00FF00;">${data.soil_moisture}%</td></tr>`;
                         
+                        // CCTV Button Logic
+                        let cctvBtn = '';
+                        if (camera_url && camera_url.trim() !== '') {
+                            let btnText = 'LIHAT CCTV LIVE';
+                            let btnIcon = 'fa-video';
+                            if (camera_url === 'PUSH' || camera_url === 'push') {
+                                btnText = 'LIHAT FOTO TERKINI';
+                                btnIcon = 'fa-camera';
+                            }
+                            cctvBtn = `<button onclick="openCCTV('${camera_url}', '${devName}', '${device_id}')" style="width:100%; background:rgba(0, 255, 255, 0.1); color:#00FFFF; border:1px solid rgba(0, 255, 255, 0.3); padding:10px; border-radius:6px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s; font-size: 12px; letter-spacing: 0.5px;"><i class="fa-solid ${btnIcon}"></i> ${btnText}</button>`;
+                        } else {
+                            cctvBtn = `<button disabled style="width:100%; background:rgba(255, 255, 255, 0.05); color:#555; border:1px solid #333; padding:10px; border-radius:6px; font-weight:600; cursor:not-allowed; display:flex; align-items:center; justify-content:center; gap:8px; font-size: 12px;"><i class="fa-solid fa-video-slash"></i> CCTV OFF</button>`;
+                        }
+
                         const popupContent = `
-                            <div style="font-family: 'Inter', sans-serif; font-size: 13px; min-width: 220px; color: #333;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 2px solid ${statusColor}; padding-bottom: 8px;">
-                                    <h3 style="margin: 0; font-size: 14px; font-weight: 700; display:flex; align-items:center; gap:6px;">
+                            <div style="font-family: 'Inter', sans-serif; font-size: 13px; min-width: 240px; color: #eee;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid #333; padding-bottom: 10px;">
+                                    <h3 style="margin: 0; font-size: 15px; font-weight: 700; display:flex; align-items:center; gap:8px; color: #fff;">
                                         <i class="fa-solid ${baseIcon}" style="color:${statusColor}"></i> ${devName}
                                     </h3>
-                                    <span style="background: ${statusColor}; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">${statusText}</span>
+                                    <span style="background: rgba(255,255,255,0.1); border: 1px solid ${statusColor}; color: ${statusColor}; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;">${statusText}</span>
                                 </div>
                                 <table style="width: 100%; border-collapse: collapse;">
-                                    <tr><td style="color: #666; padding: 4px 0;"><i class="fa-solid fa-map-pin" style="width: 20px; text-align:center;"></i> Loc:</td><td style="text-align:right;"><b>${village || '-'}</b></td></tr>
-                                    <tr><td style="color: #666; padding: 4px 0;"><i class="fa-solid fa-tag" style="width: 20px; text-align:center;"></i> Type:</td><td style="text-align:right;">${sensor_types || 'General'}</td></tr>
-                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #eee; margin: 6px 0;"></td></tr>
+                                    <tr><td style="color: #aaa; padding: 4px 0;"><i class="fa-solid fa-map-pin" style="width: 20px; text-align:center; color: #666;"></i> Loc:</td><td style="text-align:right; color: #fff;"><b>${village || '-'}</b></td></tr>
+                                    <tr><td style="color: #aaa; padding: 4px 0;"><i class="fa-solid fa-tag" style="width: 20px; text-align:center; color: #666;"></i> Type:</td><td style="text-align:right; color: #ccc;">${sensor_types || 'General'}</td></tr>
+                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #333; margin: 8px 0;"></td></tr>
                                     ${valuesHtml}
-                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #eee; margin: 6px 0;"></td></tr>
-                                    <tr><td style="color: #888; padding: 4px 0; font-size: 11px;"><i class="fa-regular fa-clock" style="width: 20px; text-align:center;"></i> Updated:</td><td style="text-align:right; font-size: 11px;">${new Date(timestamp).toLocaleTimeString()}</td></tr>
+                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #333; margin: 8px 0;"></td></tr>
+                                    <tr><td style="color: #888; padding: 4px 0; font-size: 11px;"><i class="fa-regular fa-clock" style="width: 20px; text-align:center;"></i> Updated:</td><td style="text-align:right; font-size: 11px; color: #aaa;">${timestamp ? new Date(timestamp).toLocaleTimeString() : 'Never'}</td></tr>
                                 </table>
+                                <div style="margin-top: 12px;">
+                                ${cctvBtn}
+                                </div>
                             </div>
                         `;
 
@@ -902,6 +1216,13 @@
                             const vibEl = document.getElementById('vibration');
                             vibEl.textContent = vibration;
                             vibEl.className = `status-value ${statusClass}`;
+                            
+                            // Update Soil
+                            const soilEl = document.getElementById('soil-moisture');
+                            if (soilEl) {
+                                soilEl.textContent = (data.soil_moisture || 0) + '%';
+                                soilEl.style.color = (data.soil_moisture < 30) ? '#f87171' : '#4ade80';
+                            }
 
                             // Update Tilt Visual
                             const tiltVal = tilt || 0;
@@ -955,15 +1276,30 @@
                     history.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
                     const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString());
-                    const dataWater = history.map(h => h.water_level || 0);
-                    const dataVib = history.map(h => h.vibration || 0);
+                const dataWater = history.map(h => h.water_level || 0);
+                const dataVib = history.map(h => h.vibration || 0);
+                const dataSoil = history.map(h => h.soil_moisture || 0);
 
-                    sensorChart.data.labels = labels;
-                    sensorChart.data.datasets[0].data = dataWater;
-                    sensorChart.data.datasets[1].data = dataVib;
-                    sensorChart.update();
-                })
-                .catch(err => console.error("History Error:", err));
+                sensorChart.data.labels = labels;
+                sensorChart.data.datasets[0].data = dataWater;
+                sensorChart.data.datasets[1].data = dataVib;
+                // Add Soil Dataset if not exists
+                if (sensorChart.data.datasets.length < 3) {
+                     sensorChart.data.datasets.push({
+                        label: 'Soil (%)',
+                        data: dataSoil,
+                        borderColor: '#00FF00',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false,
+                        yAxisID: 'y'
+                    });
+                } else {
+                    sensorChart.data.datasets[2].data = dataSoil;
+                }
+                sensorChart.update();
+            })
+            .catch(err => console.error("History Error:", err));
         }
 
         // Change Handler
@@ -974,6 +1310,7 @@
                 sensorChart.data.labels = [];
                 sensorChart.data.datasets[0].data = [];
                 sensorChart.data.datasets[1].data = [];
+                if(sensorChart.data.datasets[2]) sensorChart.data.datasets[2].data = [];
                 sensorChart.update();
                 
                 // Fetch History

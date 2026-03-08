@@ -2,7 +2,15 @@ package main
 
 import (
 	"database/sql"
+	"embed"
+	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"io/ioutil"
+	"bytes"
 	"log"
 	"net/http"
 	"os"
@@ -12,7 +20,24 @@ import (
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
 	_ "modernc.org/sqlite"
+	
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/basicfont"
+	"golang.org/x/image/math/fixed"
 )
+
+//go:embed *.html
+var content embed.FS
+
+// serveEmbedded reads file from embedded FS
+func serveEmbedded(c *gin.Context, filename string) {
+	data, err := content.ReadFile(filename)
+	if err != nil {
+		c.String(http.StatusNotFound, "File not found: "+filename)
+		return
+	}
+	c.Data(http.StatusOK, "text/html", data)
+}
 
 // Configuration
 func getEnv(key, fallback string) string {
@@ -28,7 +53,7 @@ var (
 	DB_USER     = getEnv("DB_USER", "postgres")
 	DB_PASSWORD = getEnv("DB_PASSWORD", "password")
 	DB_NAME     = getEnv("DB_NAME", "ews_db")
-	DB_DRIVER   = getEnv("DB_DRIVER", "postgres") // "postgres" or "sqlite"
+	DB_DRIVER   = getEnv("DB_DRIVER", "sqlite") // "postgres" or "sqlite"
 	DB_FILE     = getEnv("DB_FILE", "ews.db")     // Only for SQLite
 	API_KEY     = getEnv("API_KEY", "YOUR_SECURE_KEY")
 )
@@ -59,6 +84,7 @@ type Device struct {
 	DeviceID    string  `json:"device_id" binding:"required"`
 	Name        string  `json:"name" binding:"required"`
 	Village     string  `json:"village"` // New field
+	CameraURL   string  `json:"camera_url"` // New field for ESP32-CAM
 	Latitude    float64 `json:"lat" binding:"required"`
 	Longitude   float64 `json:"lon" binding:"required"`
 	SensorTypes string  `json:"sensor_types"`
@@ -92,10 +118,21 @@ func initDB() {
 	}
 	log.Println("Successfully connected to database!")
 
-	// Initialize Schema for SQLite
+	// Initialize Schema
 	if DB_DRIVER == "sqlite" {
 		createTables()
+	} else {
+		migratePostgres()
 	}
+}
+
+func migratePostgres() {
+	// Simple migration to add columns if they don't exist
+	// We ignore errors since checking "IF NOT EXISTS" is version dependent or complex in SQL
+	db.Exec("ALTER TABLE devices ADD COLUMN village TEXT")
+	db.Exec("ALTER TABLE devices ADD COLUMN camera_url TEXT")
+	db.Exec("ALTER TABLE sensor_data ADD COLUMN tilt REAL")
+	log.Println("Postgres migration checked.")
 }
 
 func createTables() {
@@ -105,6 +142,7 @@ func createTables() {
 		device_id TEXT UNIQUE NOT NULL,
 		name TEXT NOT NULL,
 		village TEXT,
+		camera_url TEXT,
 		latitude REAL NOT NULL,
 		longitude REAL NOT NULL,
 		sensor_types TEXT,
@@ -139,12 +177,130 @@ func createTables() {
 		log.Fatalf("Failed to create tables: %v", err)
 	}
 
-	// Migration: Add columns if not exist (SQLite safe way is check error or PRAGMA, but simple way is try-catch via Exec)
-	// We ignore errors here because "duplicate column name" is expected if run multiple times
-	db.Exec("ALTER TABLE devices ADD COLUMN village TEXT")
-	db.Exec("ALTER TABLE sensor_data ADD COLUMN tilt REAL")
+	// Migration: Add columns if not exist
+	// In SQLite, adding duplicate column throws error. We must check first or ignore error safely.
+	// Since we are using modernc.org/sqlite, we can just execute and print warning instead of Fatal.
+	migrateColumn := func(table, col, def string) {
+		_, err := db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, col, def))
+		if err != nil {
+			log.Printf("Migration info (safe to ignore if column exists): %v", err)
+		}
+	}
+
+	migrateColumn("devices", "village", "TEXT")
+	migrateColumn("devices", "camera_url", "TEXT")
+	migrateColumn("sensor_data", "tilt", "REAL")
+	// REMOVED: migrateColumn("sensor_data", "soil_moisture", "REAL") - Reverting feature
 
 	log.Println("Database tables initialized.")
+}
+
+// Handler to proxy request to Python LoS Service
+func handleCalculateLoS(c *gin.Context) {
+	// 1. Read JSON from Frontend
+	var requestBody map[string]interface{}
+	if err := c.ShouldBindJSON(&requestBody); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid JSON"})
+		return
+	}
+
+	// 2. Prepare Request to Python Service
+	pythonServiceURL := "http://localhost:5000/calculate-los"
+	jsonData, _ := json.Marshal(requestBody)
+
+	resp, err := http.Post(pythonServiceURL, "application/json", bytes.NewBuffer(jsonData))
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Python LoS Service unavailable"})
+		return
+	}
+	defer resp.Body.Close()
+
+	// 3. Forward Response back to Frontend
+	body, _ := ioutil.ReadAll(resp.Body)
+	c.Data(resp.StatusCode, "application/json", body)
+}
+
+// handleCameraUpload saves the uploaded image
+func handleCameraUpload(c *gin.Context) {
+	deviceID := c.Param("device_id")
+	
+	// Ensure directory exists
+	err := os.MkdirAll("data/camera", 0755)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create directory"})
+		return
+	}
+
+	// Get the file from form
+	file, err := c.FormFile("image")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No image file provided"})
+		return
+	}
+
+	// Open the uploaded file
+	srcFile, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to open image"})
+		return
+	}
+	defer srcFile.Close()
+
+	// Decode JPEG
+	img, err := jpeg.Decode(srcFile)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid JPEG format"})
+		return
+	}
+
+	// Create a mutable image (RGBA) to draw on
+	bounds := img.Bounds()
+	rgba := image.NewRGBA(bounds)
+	draw.Draw(rgba, bounds, img, image.Point{}, draw.Src)
+
+	// Add Timestamp Text
+	addTimestamp(rgba)
+
+	// Save the file
+	filename := fmt.Sprintf("data/camera/%s.jpg", deviceID)
+	outFile, err := os.Create(filename)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save image"})
+		return
+	}
+	defer outFile.Close()
+
+	// Encode as JPEG with high quality
+	err = jpeg.Encode(outFile, rgba, &jpeg.Options{Quality: 90})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to encode image"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Image uploaded and timestamped successfully"})
+}
+
+func addTimestamp(img *image.RGBA) {
+	// Get current time string
+	timeStr := time.Now().Format("2006-01-02 15:04:05")
+	
+	// Text Color: Yellow
+	col := color.RGBA{255, 255, 0, 255} 
+	
+	// Position: Bottom Left (20, Height-20)
+	point := fixed.Point26_6{
+		X: fixed.I(20),
+		Y: fixed.I(img.Bounds().Dy() - 20),
+	}
+
+	d := &font.Drawer{
+		Dst:  img,
+		Src:  image.NewUniform(col),
+		Face: basicfont.Face7x13,
+		Dot:  point,
+	}
+	
+	d.DrawString(timeStr)
 }
 
 func main() {
@@ -165,36 +321,56 @@ func main() {
 	{
 		api.POST("/telemetry", handleTelemetry)
 		api.POST("/alert", handleAlert)
+		api.POST("/camera/:device_id", handleCameraUpload)
 	}
 
-	// Serve Static HTML Dashboard
-	// Fix: Use current working directory logic or absolute paths if needed.
-	// For now, assuming binary is in same folder as index.html
-	r.StaticFile("/", "index.html")
-	r.StaticFile("/admin", "admin.html")
-	r.StaticFile("/monitor", "monitor.html")      // Map /monitor to monitor.html
-	r.StaticFile("/monitor.html", "monitor.html") // Also map /monitor.html directly just in case
-	r.StaticFile("/about", "about.html")          // Map /about to about.html
-	r.StaticFile("/about.html", "about.html")     // Also map /about.html directly
+	// Serve Static HTML Dashboard (Embedded)
+	r.GET("/", func(c *gin.Context) { serveEmbedded(c, "index.html") })
+	r.GET("/index.html", func(c *gin.Context) { serveEmbedded(c, "index.html") })
+	r.GET("/monitor", func(c *gin.Context) { serveEmbedded(c, "monitor.html") })
+	r.GET("/monitor.html", func(c *gin.Context) { serveEmbedded(c, "monitor.html") })
+	r.GET("/about", func(c *gin.Context) { serveEmbedded(c, "about.html") })
+	r.GET("/about.html", func(c *gin.Context) { serveEmbedded(c, "about.html") })
+	r.GET("/test_los", func(c *gin.Context) { serveEmbedded(c, "test_los.html") })
+	r.GET("/test_los.html", func(c *gin.Context) { serveEmbedded(c, "test_los.html") })
+	r.GET("/server_check.html", func(c *gin.Context) { serveEmbedded(c, "server_check.html") })
+	
 	r.Static("/data", "data")                     // Serve data folder (GeoJSON)
 	r.Static("/download", "download")             // Serve download folder (Firmware)
 
 	// Start server
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "9999"
+		port = "3012"
+	}
+	
+	// Admin Credentials (Basic Auth)
+	// You should change these or use environment variables in production
+	adminUser := getEnv("ADMIN_USER", "admin")
+	adminPass := getEnv("ADMIN_PASS", "admin123")
+
+	// Protected Admin Group
+	adminGroup := r.Group("/")
+	adminGroup.Use(gin.BasicAuth(gin.Accounts{
+		adminUser: adminPass,
+	}))
+	{
+		// Protect the Admin UI
+		adminGroup.GET("/admin", func(c *gin.Context) { serveEmbedded(c, "admin.html") })
+
+		// Protect the Device Management APIs (Write operations)
+		adminGroup.POST("/api/v1/devices", handleAddDevice)
+		adminGroup.PUT("/api/v1/devices/:id", handleUpdateDevice)
+		adminGroup.DELETE("/api/v1/devices/:id", handleDeleteDevice)
 	}
 
-	// Add endpoint to get latest data for dashboard (No Auth for Demo Simplicity)
+	// Public Read-Only APIs
 	r.GET("/api/v1/latest", handleLatestData)
-
-	// API for Device Management
-	r.GET("/api/v1/devices", handleGetDevices)
-	r.POST("/api/v1/devices", handleAddDevice)
-	r.DELETE("/api/v1/devices/:id", handleDeleteDevice)
-
-	// API for History
+	r.GET("/api/v1/devices", handleGetDevices) // Public can see list, but not modify
 	r.GET("/api/v1/history/:device_id", handleGetHistory)
+
+	// API for Line of Sight (Proxy to Python Service)
+	r.POST("/api/v1/calculate-los", handleCalculateLoS)
 
 	if err := r.Run(":" + port); err != nil {
 		log.Fatalf("Failed to run server: %v", err)
@@ -297,10 +473,10 @@ func handleAlert(c *gin.Context) {
 
 // handleGetDevices returns all registered devices
 func handleGetDevices(c *gin.Context) {
-	rows, err := db.Query("SELECT id, device_id, name, village, latitude, longitude, sensor_types, description FROM devices ORDER BY id ASC")
+	rows, err := db.Query("SELECT id, device_id, name, village, camera_url, latitude, longitude, sensor_types, description FROM devices ORDER BY id ASC")
 	if err != nil {
-		// Fallback for backward compatibility if village column missing (should be handled by migration though)
-		rows, err = db.Query("SELECT id, device_id, name, '' as village, latitude, longitude, sensor_types, description FROM devices ORDER BY id ASC")
+		// Fallback for backward compatibility
+		rows, err = db.Query("SELECT id, device_id, name, village, '' as camera_url, latitude, longitude, sensor_types, description FROM devices ORDER BY id ASC")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -311,12 +487,15 @@ func handleGetDevices(c *gin.Context) {
 	var devices []Device
 	for rows.Next() {
 		var d Device
-		var village sql.NullString // Handle nulls
-		if err := rows.Scan(&d.ID, &d.DeviceID, &d.Name, &village, &d.Latitude, &d.Longitude, &d.SensorTypes, &d.Description); err != nil {
+		var village, cameraURL sql.NullString // Handle nulls
+		if err := rows.Scan(&d.ID, &d.DeviceID, &d.Name, &village, &cameraURL, &d.Latitude, &d.Longitude, &d.SensorTypes, &d.Description); err != nil {
 			continue
 		}
 		if village.Valid {
 			d.Village = village.String
+		}
+		if cameraURL.Valid {
+			d.CameraURL = cameraURL.String
 		}
 		devices = append(devices, d)
 	}
@@ -336,12 +515,12 @@ func handleAddDevice(c *gin.Context) {
 		return
 	}
 
-	query := `INSERT INTO devices (device_id, name, village, latitude, longitude, sensor_types, description) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`
+	query := `INSERT INTO devices (device_id, name, village, camera_url, latitude, longitude, sensor_types, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`
 
-	// SQLite specific adjustment for RETURNING id (modernc.org/sqlite supports standard SQL but LastInsertId is safer for compatibility)
+	// SQLite specific adjustment
 	if DB_DRIVER == "sqlite" {
-		res, err := db.Exec("INSERT INTO devices (device_id, name, village, latitude, longitude, sensor_types, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			d.DeviceID, d.Name, d.Village, d.Latitude, d.Longitude, d.SensorTypes, d.Description)
+		res, err := db.Exec("INSERT INTO devices (device_id, name, village, camera_url, latitude, longitude, sensor_types, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			d.DeviceID, d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -350,7 +529,7 @@ func handleAddDevice(c *gin.Context) {
 		d.ID = int(id)
 	} else {
 		// Postgres
-		err := db.QueryRow(query, d.DeviceID, d.Name, d.Village, d.Latitude, d.Longitude, d.SensorTypes, d.Description).Scan(&d.ID)
+		err := db.QueryRow(query, d.DeviceID, d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description).Scan(&d.ID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -377,13 +556,38 @@ func handleDeleteDevice(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Device deleted"})
 }
 
+// handleUpdateDevice updates an existing device
+func handleUpdateDevice(c *gin.Context) {
+	id := c.Param("id")
+	var d Device
+	if err := c.ShouldBindJSON(&d); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	var err error
+	if DB_DRIVER == "sqlite" {
+		_, err = db.Exec("UPDATE devices SET name=?, village=?, camera_url=?, latitude=?, longitude=?, sensor_types=?, description=? WHERE id=?",
+			d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description, id)
+	} else {
+		_, err = db.Exec("UPDATE devices SET name=$1, village=$2, camera_url=$3, latitude=$4, longitude=$5, sensor_types=$6, description=$7 WHERE id=$8",
+			d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description, id)
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Device updated"})
+}
+
 // handleLatestData gets the latest telemetry for all devices
 func handleLatestData(c *gin.Context) {
 	// Logic: Get list of all devices with details, then find latest data for each
-	rows, err := db.Query("SELECT device_id, name, village, sensor_types, description FROM devices")
+	rows, err := db.Query("SELECT device_id, name, village, camera_url, sensor_types, description, latitude, longitude FROM devices")
 	if err != nil {
 		// Fallback
-		rows, err = db.Query("SELECT device_id, name, '' as village, sensor_types, description FROM devices")
+		rows, err = db.Query("SELECT device_id, name, '' as village, '' as camera_url, sensor_types, description, latitude, longitude FROM devices")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -395,61 +599,53 @@ func handleLatestData(c *gin.Context) {
 
 	for rows.Next() {
 		var devID, name, sensorTypes, description string
-		var village sql.NullString
-		rows.Scan(&devID, &name, &village, &sensorTypes, &description)
+		var village, cameraURL sql.NullString
+		var devLat, devLon float64
+		rows.Scan(&devID, &name, &village, &cameraURL, &sensorTypes, &description, &devLat, &devLon)
 
 		var d TelemetryData
 		var timestamp time.Time
 		var err error
 
-		// Prepare query for latest data
+		// Prepare query for latest data including Soil Moisture
 		query := "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1"
-		if DB_DRIVER != "sqlite" {
-			query = "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp FROM sensor_data WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1"
-		}
-
-		// Try fetch with Tilt
+		
+		// Execute query
 		err = db.QueryRow(query, devID).Scan(
 			&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Tilt, &d.Battery, &timestamp,
 		)
 
-		// Fallback for old data without tilt (handle scan error if column mismatch, but since we updated DB it should be fine if we handle NULLs in query)
-		if err != nil {
-			// Try fetching without Tilt (legacy support) or just empty
-			// Actually better to handle NULL tilt in query
-			queryNoTilt := "SELECT device_id, latitude, longitude, water_level, vibration, battery, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1"
-			if DB_DRIVER != "sqlite" {
-				queryNoTilt = "SELECT device_id, latitude, longitude, water_level, vibration, battery, timestamp FROM sensor_data WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1"
-			}
-			err = db.QueryRow(queryNoTilt, devID).Scan(
-				&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Battery, &timestamp,
-			)
-		}
-
 		if err == nil {
+			
 			results = append(results, gin.H{
-				"device_id":    d.DeviceID,
-				"name":         name,
-				"village":      village.String,
-				"sensor_types": sensorTypes,
-				"description":  description,
-				"lat":          d.Latitude,
-				"lon":          d.Longitude,
-				"water_level":  d.WaterLevel,
-				"vibration":    d.Vibration,
-				"tilt":         d.Tilt,
-				"battery":      d.Battery,
-				"timestamp":    timestamp,
-				"status":       "Active", // Derived logic could be added here (e.g. check timestamp freshness)
+				"device_id":     d.DeviceID,
+				"name":          name,
+				"village":       village.String,
+				"camera_url":    cameraURL.String,
+				"sensor_types":  sensorTypes,
+				"description":   description,
+				"lat":           d.Latitude,
+				"lon":           d.Longitude,
+				"water_level":   d.WaterLevel,
+				"vibration":     d.Vibration,
+				"tilt":          d.Tilt,
+				"battery":       d.Battery,
+				"timestamp":     timestamp,
+				"status":        "Active", 
 			})
 		} else {
-			// Device registered but no data yet
+			// Fallback: Maybe column doesn't exist yet or no data?
+			// Just return Offline status if query failed or no rows
+			// To be robust, we could check specific error, but for now assume no data.
 			results = append(results, gin.H{
 				"device_id":    devID,
 				"name":         name,
 				"village":      village.String,
+				"camera_url":   cameraURL.String,
 				"sensor_types": sensorTypes,
 				"description":  description,
+				"lat":          devLat,
+				"lon":          devLon,
 				"status":       "Offline",
 			})
 		}
@@ -476,17 +672,10 @@ func handleGetHistory(c *gin.Context) {
 	}
 
 	rows, err = db.Query(query, deviceID)
-	// Fallback for old schema if tilt missing (rare case now)
+	// Fallback logic removed as we assume schema is updated
 	if err != nil {
-		queryNoTilt := "SELECT device_id, latitude, longitude, water_level, vibration, battery, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 50"
-		if DB_DRIVER != "sqlite" {
-			queryNoTilt = "SELECT device_id, latitude, longitude, water_level, vibration, battery, timestamp FROM sensor_data WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 50"
-		}
-		rows, err = db.Query(queryNoTilt, deviceID)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 	defer rows.Close()
 
@@ -495,22 +684,17 @@ func handleGetHistory(c *gin.Context) {
 		var d TelemetryData
 		var timestamp time.Time
 
-		// Try scan with tilt
 		err = rows.Scan(&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Tilt, &d.Battery, &timestamp)
 		if err != nil {
-			// Try scan without tilt (re-reading logic slightly flawed here for scan, but assuming query success implies column count match.
-			// If fallback query was used, we need to scan fewer columns.
-			// A simpler way is to just define scanning based on columns.)
-			// For simplicity in this pair session, assuming migration worked and column exists.
 			continue
 		}
-
+		
 		history = append(history, gin.H{
-			"water_level": d.WaterLevel,
-			"vibration":   d.Vibration,
-			"tilt":        d.Tilt,
-			"battery":     d.Battery,
-			"timestamp":   timestamp,
+			"water_level":   d.WaterLevel,
+			"vibration":     d.Vibration,
+			"tilt":          d.Tilt,
+			"battery":       d.Battery,
+			"timestamp":     timestamp,
 		})
 	}
 

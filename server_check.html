@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>EWS Server Diagnostics</title>
+    <style>
+        body { font-family: monospace; background: #1a1a1a; color: #00FF00; padding: 20px; }
+        .success { color: #00FF00; }
+        .error { color: #FF0000; }
+        .warning { color: #FFFF00; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        td, th { border: 1px solid #333; padding: 8px; text-align: left; }
+    </style>
+</head>
+<body>
+    <h1>EWS Server Diagnostics</h1>
+    <div id="status">Checking connection...</div>
+    
+    <h3>Endpoint Tests</h3>
+    <table id="results">
+        <tr><th>Endpoint</th><th>Method</th><th>Status</th><th>Response</th></tr>
+    </table>
+
+    <script>
+        const tests = [
+            { url: '/api/v1/devices', method: 'GET', name: 'Get Devices' },
+            { url: '/test_los', method: 'GET', name: 'LoS Page' },
+            { url: '/index.html', method: 'GET', name: 'Home Page' }
+        ];
+
+        async function runTests() {
+            const table = document.getElementById('results');
+            
+            for (const test of tests) {
+                const row = table.insertRow();
+                row.insertCell().textContent = test.name;
+                row.insertCell().textContent = test.method;
+                
+                const statusCell = row.insertCell();
+                const respCell = row.insertCell();
+                
+                try {
+                    const start = performance.now();
+                    const res = await fetch(test.url, { method: test.method });
+                    const time = (performance.now() - start).toFixed(0);
+                    
+                    statusCell.textContent = res.status + ' ' + res.statusText;
+                    statusCell.className = res.ok ? 'success' : 'error';
+                    
+                    respCell.textContent = `Time: ${time}ms`;
+                } catch (e) {
+                    statusCell.textContent = 'NETWORK ERROR';
+                    statusCell.className = 'error';
+                    respCell.textContent = e.message;
+                }
+            }
+            document.getElementById('status').textContent = 'Diagnostics Complete';
+        }
+
+        runTests();
+    </script>
+</body>
+</html>
