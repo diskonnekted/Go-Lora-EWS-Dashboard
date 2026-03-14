@@ -329,26 +329,225 @@
             border-radius: 4px;
         }
 
-        /* Dark Theme Popup Overrides */
+        /* Attitude Indicator (Artificial Horizon) */
+        .attitude-indicator {
+            width: 80px;
+            height: 80px;
+            background: #222;
+            border-radius: 50%;
+            position: relative;
+            border: 4px solid #444;
+            overflow: hidden;
+            box-shadow: inset 0 0 10px #000, 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        .ai-horizon {
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%);
+            border-radius: 50%;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: center;
+        }
+
+        .ai-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #fff;
+            transform: translateY(-50%);
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+        }
+
+        .ai-mask {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+        }
+
+        .ai-plane {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 20%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .ai-wing-left, .ai-wing-right {
+            width: 35%;
+            height: 4px;
+            background: #FFD700; /* Yellow/Gold */
+            border: 1px solid #000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .ai-wing-left { margin-right: 5px; border-radius: 2px 0 0 2px; }
+        .ai-wing-right { margin-left: 5px; border-radius: 0 2px 2px 0; }
+
+        .ai-dot {
+            width: 6px;
+            height: 6px;
+            background: #FFD700;
+            border-radius: 50%;
+            border: 1px solid #000;
+        }
+
+        /* Ticks for Roll (Top) */
+        .ai-tick {
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            width: 2px;
+            height: 6px;
+            background: #fff;
+            transform: translateX(-50%);
+        }
+        .ai-tick-l { transform: translateX(-50%) rotate(-30deg); transform-origin: 50% 35px; }
+        .ai-tick-r { transform: translateX(-50%) rotate(30deg); transform-origin: 50% 35px; }
+
+        /* Dark Theme Popup Overrides - Modern Glassmorphism */
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-            background: #1a1a1a;
-            color: #eee;
-            border: 1px solid #333;
+            background: rgba(20, 20, 20, 0.95) !important;
+            backdrop-filter: blur(10px);
+            color: #eee !important;
+            border: 1px solid #444;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
             border-radius: 12px;
         }
         .leaflet-popup-content {
-            margin: 16px;
+            margin: 0 !important;
             line-height: 1.5;
+            min-width: 260px !important;
         }
         .leaflet-container a.leaflet-popup-close-button {
-            color: #888;
-            font-size: 18px;
-            padding: 8px 8px 0 0;
+            color: #aaa;
+            font-size: 20px;
+            padding: 12px 12px 0 0;
+            transition: color 0.2s;
+            z-index: 10;
         }
         .leaflet-container a.leaflet-popup-close-button:hover {
-            color: #00FFFF;
+            color: #fff;
         }
+        
+        /* Popup Header */
+        .popup-header {
+            padding: 16px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px 12px 0 0;
+        }
+        
+        .popup-icon-box {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #444;
+            font-size: 18px;
+        }
+
+        .popup-title {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.5px;
+            line-height: 1.2;
+        }
+
+        .popup-subtitle {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 2px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Popup Body */
+        .popup-body {
+            padding: 16px;
+        }
+
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .popup-row:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .popup-label {
+            font-size: 12px;
+            color: #888;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .popup-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-left: auto;
+        }
+
+        /* CCTV Button in Popup */
+        .popup-action {
+            margin-top: 16px;
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
     </style>
 </head>
 <body>
@@ -530,18 +729,28 @@
                 <span id="soil-moisture" class="status-value" style="color: #00FF00;">-</span>
             </div>
 
-            <!-- Visual Tilt Card -->
+            <!-- Visual Tilt Card (Attitude Indicator) -->
             <div class="status-card" style="grid-column: span 2; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
                 <div>
                     <span class="status-label"><i class="fa-solid fa-ruler-combined"></i> Tilt Angle</span>
                     <span id="tilt-value" class="status-value" style="color: #FFD700;">-</span>
                 </div>
-                <div style="width: 80px; height: 80px; background: #333; border-radius: 50%; position: relative; border: 2px solid #555; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 10px #000;">
-                    <!-- Ground Line -->
-                    <div style="position: absolute; width: 100%; height: 2px; background: #666; top: 50%;"></div>
-                    <!-- Sensor Box -->
-                    <div id="tilt-visual" style="width: 40px; height: 40px; background: rgba(0,255,255,0.6); border: 2px solid #00FFFF; border-radius: 4px; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; justify-content: center; align-items: center; box-shadow: 0 0 10px rgba(0,255,255,0.4);">
-                        <i class="fa-solid fa-arrow-up" style="font-size: 24px; color: #FFFFFF; font-weight: 900; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8));"></i>
+                
+                <!-- Artificial Horizon -->
+                <div class="attitude-indicator">
+                    <div id="ai-horizon" class="ai-horizon">
+                        <!-- Sky and Ground are gradients in CSS -->
+                        <div class="ai-line"></div>
+                    </div>
+                    <div class="ai-mask">
+                        <div class="ai-tick"></div>
+                        <div class="ai-tick ai-tick-l"></div>
+                        <div class="ai-tick ai-tick-r"></div>
+                    </div>
+                    <div class="ai-plane">
+                        <div class="ai-wing-left"></div>
+                        <div class="ai-dot"></div>
+                        <div class="ai-wing-right"></div>
                     </div>
                 </div>
             </div>
@@ -1145,10 +1354,12 @@
                         const vibIcon = 'fa-hill-rockslide';
                         const tiltIcon = 'fa-ruler-combined';
 
-                        if (water_level !== undefined && water_level > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${waterIcon}" style="width: 20px; text-align:center; color:#00FFFF;"></i> Water Level</td><td style="text-align:right; font-weight:bold;">${water_level}</td></tr>`;
-                        if (vibration !== undefined && vibration > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${vibIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Vibration</td><td style="text-align:right; font-weight:bold;">${vibration}</td></tr>`;
-                        if (tilt !== undefined && tilt > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${tiltIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Tilt</td><td style="text-align:right; font-weight:bold;">${tilt}°</td></tr>`;
-                        if (data.soil_moisture !== undefined && data.soil_moisture > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid fa-droplet" style="width: 20px; text-align:center; color:#00FF00;"></i> Soil</td><td style="text-align:right; font-weight:bold; color:#00FF00;">${data.soil_moisture}%</td></tr>`;
+                        if (water_level !== undefined && water_level > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid ${waterIcon}" style="color:#00FFFF;"></i> Water Level</span><span class="popup-value">${water_level}</span></div>`;
+                        if (vibration !== undefined && vibration > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid ${vibIcon}" style="color:#FFD700;"></i> Vibration</span><span class="popup-value">${vibration}</span></div>`;
+                        if (tilt !== undefined && tilt !== 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid ${tiltIcon}" style="color:#FFD700;"></i> Tilt</span><span class="popup-value">${tilt}°</span></div>`;
+                        if (data.temperature !== undefined && data.temperature > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-satellite" style="color:#00FFFF;"></i> GPS Sat</span><span class="popup-value">${data.temperature}</span></div>`;
+                        if (data.infrared !== undefined && data.infrared > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-signal" style="color:#00FFFF;"></i> GPS HDOP</span><span class="popup-value">${data.infrared}</span></div>`;
+                        if (data.soil_moisture !== undefined && data.soil_moisture > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-droplet" style="color:#00FF00;"></i> Soil</span><span class="popup-value" style="color:#00FF00;">${data.soil_moisture}%</span></div>`;
                         
                         // CCTV Button Logic
                         let cctvBtn = '';
@@ -1159,29 +1370,34 @@
                                 btnText = 'LIHAT FOTO TERKINI';
                                 btnIcon = 'fa-camera';
                             }
-                            cctvBtn = `<button onclick="openCCTV('${camera_url}', '${devName}', '${device_id}')" style="width:100%; background:rgba(0, 255, 255, 0.1); color:#00FFFF; border:1px solid rgba(0, 255, 255, 0.3); padding:10px; border-radius:6px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s; font-size: 12px; letter-spacing: 0.5px;"><i class="fa-solid ${btnIcon}"></i> ${btnText}</button>`;
+                            cctvBtn = `<button onclick="openCCTV('${camera_url}', '${devName}', '${device_id}')" class="popup-action" style="background:rgba(0, 255, 255, 0.1); color:#00FFFF; border:1px solid rgba(0, 255, 255, 0.3);"><i class="fa-solid ${btnIcon}"></i> ${btnText}</button>`;
                         } else {
-                            cctvBtn = `<button disabled style="width:100%; background:rgba(255, 255, 255, 0.05); color:#555; border:1px solid #333; padding:10px; border-radius:6px; font-weight:600; cursor:not-allowed; display:flex; align-items:center; justify-content:center; gap:8px; font-size: 12px;"><i class="fa-solid fa-video-slash"></i> CCTV OFF</button>`;
+                            cctvBtn = `<button disabled class="popup-action" style="background:rgba(255, 255, 255, 0.05); color:#555; border:1px solid #333; cursor:not-allowed;"><i class="fa-solid fa-video-slash"></i> CCTV OFF</button>`;
                         }
 
                         const popupContent = `
-                            <div style="font-family: 'Inter', sans-serif; font-size: 13px; min-width: 240px; color: #eee;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid #333; padding-bottom: 10px;">
-                                    <h3 style="margin: 0; font-size: 15px; font-weight: 700; display:flex; align-items:center; gap:8px; color: #fff;">
-                                        <i class="fa-solid ${baseIcon}" style="color:${statusColor}"></i> ${devName}
-                                    </h3>
-                                    <span style="background: rgba(255,255,255,0.1); border: 1px solid ${statusColor}; color: ${statusColor}; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;">${statusText}</span>
+                            <div style="font-family: 'Inter', sans-serif;">
+                                <div class="popup-header">
+                                    <div class="popup-icon-box">
+                                        <i class="fa-solid ${baseIcon}" style="color:${statusColor}"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="popup-title">${devName}</h3>
+                                        <div class="popup-subtitle"><i class="fa-solid fa-location-dot"></i> ${village || '-'}</div>
+                                    </div>
+                                    <span class="status-badge" style="background: rgba(255,255,255,0.1); border: 1px solid ${statusColor}; color: ${statusColor};">${statusText}</span>
                                 </div>
-                                <table style="width: 100%; border-collapse: collapse;">
-                                    <tr><td style="color: #aaa; padding: 4px 0;"><i class="fa-solid fa-map-pin" style="width: 20px; text-align:center; color: #666;"></i> Loc:</td><td style="text-align:right; color: #fff;"><b>${village || '-'}</b></td></tr>
-                                    <tr><td style="color: #aaa; padding: 4px 0;"><i class="fa-solid fa-tag" style="width: 20px; text-align:center; color: #666;"></i> Type:</td><td style="text-align:right; color: #ccc;">${sensor_types || 'General'}</td></tr>
-                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #333; margin: 8px 0;"></td></tr>
+                                <div class="popup-body">
+                                    <div class="popup-row">
+                                        <span class="popup-label"><i class="fa-solid fa-tag"></i> Type</span>
+                                        <span class="popup-value" style="color:#ccc;">${sensor_types || 'General'}</span>
+                                    </div>
                                     ${valuesHtml}
-                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #333; margin: 8px 0;"></td></tr>
-                                    <tr><td style="color: #888; padding: 4px 0; font-size: 11px;"><i class="fa-regular fa-clock" style="width: 20px; text-align:center;"></i> Updated:</td><td style="text-align:right; font-size: 11px; color: #aaa;">${timestamp ? new Date(timestamp).toLocaleTimeString() : 'Never'}</td></tr>
-                                </table>
-                                <div style="margin-top: 12px;">
-                                ${cctvBtn}
+                                    <div class="popup-row">
+                                        <span class="popup-label"><i class="fa-regular fa-clock"></i> Updated</span>
+                                        <span class="popup-value" style="color:#aaa; font-size:11px;">${timestamp ? new Date(timestamp).toLocaleTimeString() : 'Never'}</span>
+                                    </div>
+                                    ${cctvBtn}
                                 </div>
                             </div>
                         `;
@@ -1227,14 +1443,19 @@
                             // Update Tilt Visual
                             const tiltVal = tilt || 0;
                             document.getElementById('tilt-value').textContent = tiltVal + '°';
-                            document.getElementById('tilt-visual').style.transform = `rotate(${tiltVal}deg)`;
-                            // Change color if critical
-                            if (tiltVal > 15) {
-                                document.getElementById('tilt-visual').style.backgroundColor = 'rgba(255, 0, 0, 0.6)';
-                                document.getElementById('tilt-visual').style.borderColor = '#FF0000';
-                            } else {
-                                document.getElementById('tilt-visual').style.backgroundColor = 'rgba(0, 255, 255, 0.6)';
-                                document.getElementById('tilt-visual').style.borderColor = '#00FFFF';
+                            // Artificial Horizon Rotation
+                            const horizon = document.getElementById('ai-horizon');
+                            if (horizon) {
+                                horizon.style.transform = `rotate(${-tiltVal}deg)`; // Negative for correct banking visual
+                                
+                                // Optional: Change horizon color if critical
+                                if (tiltVal > 15) {
+                                    // Make ground redish
+                                    horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B0000 50%)';
+                                } else {
+                                    // Normal Brown
+                                    horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%)';
+                                }
                             }
 
                             document.getElementById('battery').textContent = battery + '%';

@@ -60,13 +60,17 @@ var (
 
 // TelemetryData represents the JSON payload from the sensor
 type TelemetryData struct {
-	DeviceID   string  `json:"device_id" binding:"required"`
-	Latitude   float64 `json:"lat"`
-	Longitude  float64 `json:"lon"`
-	WaterLevel float64 `json:"water_level"` // Removed required binding for flexibility
-	Vibration  float64 `json:"vibration"`
-	Tilt       float64 `json:"tilt"`
-	Battery    float64 `json:"battery"`
+	DeviceID     string  `json:"device_id" binding:"required"`
+	Latitude     float64 `json:"lat"`
+	Longitude    float64 `json:"lon"`
+	WaterLevel   float64 `json:"water_level"`
+	Vibration    float64 `json:"vibration"`
+	Tilt         float64 `json:"tilt"`
+	Battery      float64 `json:"battery"`
+	SoilMoisture float64 `json:"soil_moisture"`
+	Temperature  float64 `json:"temperature"`
+	Infrared     float64 `json:"infrared"`
+	RelayState   float64 `json:"relay_state"`
 }
 
 // AlertData represents the JSON payload for immediate alerts
@@ -88,6 +92,7 @@ type Device struct {
 	Latitude    float64 `json:"lat" binding:"required"`
 	Longitude   float64 `json:"lon" binding:"required"`
 	SensorTypes string  `json:"sensor_types"`
+	RelayConfig string  `json:"relay_config"` // JSON: {"trigger":"soil_moisture", "threshold":30, "condition":"<"}
 	Description string  `json:"description"`
 }
 
@@ -181,6 +186,16 @@ func createTables() {
 	// In SQLite, adding duplicate column throws error. We must check first or ignore error safely.
 	// Since we are using modernc.org/sqlite, we can just execute and print warning instead of Fatal.
 	migrateColumn := func(table, col, def string) {
+		// Robust check for SQLite using PRAGMA
+		if DB_DRIVER == "sqlite" {
+			var count int
+			checkQuery := fmt.Sprintf("SELECT count(*) FROM pragma_table_info('%s') WHERE name='%s'", table, col)
+			err := db.QueryRow(checkQuery).Scan(&count)
+			if err == nil && count > 0 {
+				return // Column exists, skip
+			}
+		}
+		
 		_, err := db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, col, def))
 		if err != nil {
 			log.Printf("Migration info (safe to ignore if column exists): %v", err)
@@ -189,8 +204,12 @@ func createTables() {
 
 	migrateColumn("devices", "village", "TEXT")
 	migrateColumn("devices", "camera_url", "TEXT")
+	migrateColumn("devices", "relay_config", "TEXT")
 	migrateColumn("sensor_data", "tilt", "REAL")
-	// REMOVED: migrateColumn("sensor_data", "soil_moisture", "REAL") - Reverting feature
+	migrateColumn("sensor_data", "soil_moisture", "REAL")
+	migrateColumn("sensor_data", "temperature", "REAL")
+	migrateColumn("sensor_data", "infrared", "REAL")
+	migrateColumn("sensor_data", "relay_state", "REAL")
 
 	log.Println("Database tables initialized.")
 }
@@ -423,14 +442,14 @@ func handleTelemetry(c *gin.Context) {
 
 		// 2. Insert into sensor_data
 		if DB_DRIVER == "sqlite" {
-			_, err = db.Exec("INSERT INTO sensor_data (device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-				d.DeviceID, d.Latitude, d.Longitude, d.WaterLevel, d.Vibration, d.Tilt, d.Battery, time.Now())
+			_, err = db.Exec("INSERT INTO sensor_data (device_id, latitude, longitude, water_level, vibration, tilt, battery, soil_moisture, temperature, infrared, relay_state, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				d.DeviceID, d.Latitude, d.Longitude, d.WaterLevel, d.Vibration, d.Tilt, d.Battery, d.SoilMoisture, d.Temperature, d.Infrared, d.RelayState, time.Now())
 		} else {
 			query := `
-				INSERT INTO sensor_data (device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+				INSERT INTO sensor_data (device_id, latitude, longitude, water_level, vibration, tilt, battery, soil_moisture, temperature, infrared, relay_state, timestamp)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			`
-			_, err = db.Exec(query, d.DeviceID, d.Latitude, d.Longitude, d.WaterLevel, d.Vibration, d.Tilt, d.Battery, time.Now())
+			_, err = db.Exec(query, d.DeviceID, d.Latitude, d.Longitude, d.WaterLevel, d.Vibration, d.Tilt, d.Battery, d.SoilMoisture, d.Temperature, d.Infrared, d.RelayState, time.Now())
 		}
 
 		if err != nil {
@@ -473,10 +492,10 @@ func handleAlert(c *gin.Context) {
 
 // handleGetDevices returns all registered devices
 func handleGetDevices(c *gin.Context) {
-	rows, err := db.Query("SELECT id, device_id, name, village, camera_url, latitude, longitude, sensor_types, description FROM devices ORDER BY id ASC")
+	rows, err := db.Query("SELECT id, device_id, name, village, camera_url, latitude, longitude, sensor_types, relay_config, description FROM devices ORDER BY id ASC")
 	if err != nil {
 		// Fallback for backward compatibility
-		rows, err = db.Query("SELECT id, device_id, name, village, '' as camera_url, latitude, longitude, sensor_types, description FROM devices ORDER BY id ASC")
+		rows, err = db.Query("SELECT id, device_id, name, village, '' as camera_url, latitude, longitude, sensor_types, '' as relay_config, description FROM devices ORDER BY id ASC")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -487,8 +506,8 @@ func handleGetDevices(c *gin.Context) {
 	var devices []Device
 	for rows.Next() {
 		var d Device
-		var village, cameraURL sql.NullString // Handle nulls
-		if err := rows.Scan(&d.ID, &d.DeviceID, &d.Name, &village, &cameraURL, &d.Latitude, &d.Longitude, &d.SensorTypes, &d.Description); err != nil {
+		var village, cameraURL, relayConfig sql.NullString // Handle nulls
+		if err := rows.Scan(&d.ID, &d.DeviceID, &d.Name, &village, &cameraURL, &d.Latitude, &d.Longitude, &d.SensorTypes, &relayConfig, &d.Description); err != nil {
 			continue
 		}
 		if village.Valid {
@@ -496,6 +515,9 @@ func handleGetDevices(c *gin.Context) {
 		}
 		if cameraURL.Valid {
 			d.CameraURL = cameraURL.String
+		}
+		if relayConfig.Valid {
+			d.RelayConfig = relayConfig.String
 		}
 		devices = append(devices, d)
 	}
@@ -515,12 +537,12 @@ func handleAddDevice(c *gin.Context) {
 		return
 	}
 
-	query := `INSERT INTO devices (device_id, name, village, camera_url, latitude, longitude, sensor_types, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`
+	query := `INSERT INTO devices (device_id, name, village, camera_url, latitude, longitude, sensor_types, relay_config, description) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`
 
 	// SQLite specific adjustment
 	if DB_DRIVER == "sqlite" {
-		res, err := db.Exec("INSERT INTO devices (device_id, name, village, camera_url, latitude, longitude, sensor_types, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			d.DeviceID, d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description)
+		res, err := db.Exec("INSERT INTO devices (device_id, name, village, camera_url, latitude, longitude, sensor_types, relay_config, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			d.DeviceID, d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.RelayConfig, d.Description)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -529,7 +551,7 @@ func handleAddDevice(c *gin.Context) {
 		d.ID = int(id)
 	} else {
 		// Postgres
-		err := db.QueryRow(query, d.DeviceID, d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description).Scan(&d.ID)
+		err := db.QueryRow(query, d.DeviceID, d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.RelayConfig, d.Description).Scan(&d.ID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -567,11 +589,11 @@ func handleUpdateDevice(c *gin.Context) {
 
 	var err error
 	if DB_DRIVER == "sqlite" {
-		_, err = db.Exec("UPDATE devices SET name=?, village=?, camera_url=?, latitude=?, longitude=?, sensor_types=?, description=? WHERE id=?",
-			d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description, id)
+		_, err = db.Exec("UPDATE devices SET name=?, village=?, camera_url=?, latitude=?, longitude=?, sensor_types=?, relay_config=?, description=? WHERE id=?",
+			d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.RelayConfig, d.Description, id)
 	} else {
-		_, err = db.Exec("UPDATE devices SET name=$1, village=$2, camera_url=$3, latitude=$4, longitude=$5, sensor_types=$6, description=$7 WHERE id=$8",
-			d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.Description, id)
+		_, err = db.Exec("UPDATE devices SET name=$1, village=$2, camera_url=$3, latitude=$4, longitude=$5, sensor_types=$6, relay_config=$7, description=$8 WHERE id=$9",
+			d.Name, d.Village, d.CameraURL, d.Latitude, d.Longitude, d.SensorTypes, d.RelayConfig, d.Description, id)
 	}
 
 	if err != nil {
@@ -608,11 +630,11 @@ func handleLatestData(c *gin.Context) {
 		var err error
 
 		// Prepare query for latest data including Soil Moisture
-		query := "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1"
+		query := "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, soil_moisture, temperature, infrared, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1"
 		
 		// Execute query
 		err = db.QueryRow(query, devID).Scan(
-			&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Tilt, &d.Battery, &timestamp,
+			&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Tilt, &d.Battery, &d.SoilMoisture, &d.Temperature, &d.Infrared, &timestamp,
 		)
 
 		if err == nil {
@@ -630,6 +652,9 @@ func handleLatestData(c *gin.Context) {
 				"vibration":     d.Vibration,
 				"tilt":          d.Tilt,
 				"battery":       d.Battery,
+				"soil_moisture": d.SoilMoisture,
+				"temperature":   d.Temperature,
+				"infrared":      d.Infrared,
 				"timestamp":     timestamp,
 				"status":        "Active", 
 			})
@@ -666,9 +691,9 @@ func handleGetHistory(c *gin.Context) {
 	var rows *sql.Rows
 	var err error
 
-	query := "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 50"
+	query := "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, soil_moisture, temperature, infrared, timestamp FROM sensor_data WHERE device_id = ? ORDER BY timestamp DESC LIMIT 50"
 	if DB_DRIVER != "sqlite" {
-		query = "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, timestamp FROM sensor_data WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 50"
+		query = "SELECT device_id, latitude, longitude, water_level, vibration, tilt, battery, soil_moisture, temperature, infrared, timestamp FROM sensor_data WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 50"
 	}
 
 	rows, err = db.Query(query, deviceID)
@@ -684,7 +709,7 @@ func handleGetHistory(c *gin.Context) {
 		var d TelemetryData
 		var timestamp time.Time
 
-		err = rows.Scan(&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Tilt, &d.Battery, &timestamp)
+		err = rows.Scan(&d.DeviceID, &d.Latitude, &d.Longitude, &d.WaterLevel, &d.Vibration, &d.Tilt, &d.Battery, &d.SoilMoisture, &d.Temperature, &d.Infrared, &timestamp)
 		if err != nil {
 			continue
 		}
@@ -694,6 +719,9 @@ func handleGetHistory(c *gin.Context) {
 			"vibration":     d.Vibration,
 			"tilt":          d.Tilt,
 			"battery":       d.Battery,
+			"soil_moisture": d.SoilMoisture,
+			"temperature":   d.Temperature,
+			"infrared":      d.Infrared,
 			"timestamp":     timestamp,
 		})
 	}

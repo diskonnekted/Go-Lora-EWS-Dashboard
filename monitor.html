@@ -11,8 +11,16 @@
         
         .grid-container {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            grid-template-columns: 1fr 1fr !important; /* Force 2 columns */
             gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 900px) {
+            .grid-container {
+                grid-template-columns: 1fr; /* Stack on mobile */
+            }
         }
 
         .device-card {
@@ -69,6 +77,82 @@
         .btn-refresh:hover { background: #00cccc; }
         
         .nav-link { position: absolute; top: 20px; left: 20px; color: #00FFFF; text-decoration: none; }
+
+        /* Attitude Indicator (Artificial Horizon) - Small Version */
+        .attitude-indicator {
+            width: 80px;
+            height: 80px;
+            background: #222;
+            border-radius: 50%;
+            position: relative;
+            border: 3px solid #444;
+            overflow: hidden;
+            box-shadow: inset 0 0 5px #000;
+        }
+
+        .ai-horizon {
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%);
+            border-radius: 50%;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: center;
+        }
+
+        .ai-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #fff;
+            transform: translateY(-50%);
+        }
+
+        .ai-mask {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.6);
+        }
+
+        .ai-plane {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 20%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .ai-wing-left, .ai-wing-right {
+            width: 35%;
+            height: 3px;
+            background: #FFD700;
+            border: 1px solid #000;
+        }
+        
+        .ai-wing-left { margin-right: 4px; border-radius: 2px 0 0 2px; }
+        .ai-wing-right { margin-left: 4px; border-radius: 0 2px 2px 0; }
+
+        .ai-dot {
+            width: 4px;
+            height: 4px;
+            background: #FFD700;
+            border-radius: 50%;
+            border: 1px solid #000;
+        }
     </style>
 </head>
 <body>
@@ -124,12 +208,20 @@
                                 <!-- Tilt Visual for Landslide Sensors -->
                                 <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #252525; border-radius: 8px; border: 1px solid #333;">
                                     <span style="font-size: 0.8rem; color: #aaa; margin-bottom: 10px;">Tilt Angle</span>
-                                    <div style="width: 80px; height: 80px; background: #111; border-radius: 50%; position: relative; border: 2px solid #444; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 10px #000;">
-                                        <div style="position: absolute; width: 100%; height: 2px; background: #666; top: 50%;"></div>
-                                        <div id="visual-tilt-${dev.device_id}" style="width: 40px; height: 40px; background: rgba(255, 215, 0, 0.6); border: 2px solid #FFD700; border-radius: 4px; transition: transform 0.5s; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);">
-                                            <i class="fa-solid fa-arrow-up" style="font-size: 24px; color: #FFFFFF; font-weight: 900; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8));"></i>
+                                    
+                                    <!-- Artificial Horizon -->
+                                    <div class="attitude-indicator">
+                                        <div id="ai-horizon-${dev.device_id}" class="ai-horizon">
+                                            <div class="ai-line"></div>
+                                        </div>
+                                        <div class="ai-mask"></div>
+                                        <div class="ai-plane">
+                                            <div class="ai-wing-left"></div>
+                                            <div class="ai-dot"></div>
+                                            <div class="ai-wing-right"></div>
                                         </div>
                                     </div>
+
                                     <span id="text-tilt-${dev.device_id}" style="font-size: 1.2rem; font-weight: bold; color: #FFD700; margin-top: 10px;">0°</span>
                                 </div>
                             </div>
@@ -137,6 +229,9 @@
                             <div class="stats-row">
                                 <div class="stat-item"><span class="stat-label">Water</span><span class="stat-value" id="val-water-${dev.device_id}">-</span></div>
                                 <div class="stat-item"><span class="stat-label">Vibration</span><span class="stat-value" id="val-vib-${dev.device_id}">-</span></div>
+                                <div class="stat-item"><span class="stat-label">Soil</span><span class="stat-value" id="val-soil-${dev.device_id}" style="color:#00FF00;">-</span></div>
+                                <div class="stat-item"><span class="stat-label">Sat</span><span class="stat-value" id="val-sat-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item"><span class="stat-label">HDOP</span><span class="stat-value" id="val-hdop-${dev.device_id}" style="color:#00FFFF;">-</span></div>
                                 <div class="stat-item"><span class="stat-label">Battery</span><span class="stat-value" id="val-batt-${dev.device_id}">-</span></div>
                             </div>
                         `;
@@ -153,22 +248,28 @@
 
                     document.getElementById(`val-water-${dev.device_id}`).textContent = dev.water_level || 0;
                     document.getElementById(`val-vib-${dev.device_id}`).textContent = dev.vibration || 0;
+                    document.getElementById(`val-soil-${dev.device_id}`).textContent = (dev.soil_moisture || 0) + '%';
+                    const satEl = document.getElementById(`val-sat-${dev.device_id}`);
+                    if (satEl) satEl.textContent = dev.temperature || 0;
+                    const hdopEl = document.getElementById(`val-hdop-${dev.device_id}`);
+                    if (hdopEl) hdopEl.textContent = dev.infrared || 0;
                     document.getElementById(`val-batt-${dev.device_id}`).textContent = (dev.battery || 0) + '%';
                     
-                    // Update Tilt Visual
+                    // Update Tilt Visual (Artificial Horizon)
                     const tilt = dev.tilt || 0;
                     document.getElementById(`text-tilt-${dev.device_id}`).textContent = tilt + '°';
-                    const tiltVis = document.getElementById(`visual-tilt-${dev.device_id}`);
-                    tiltVis.style.transform = `rotate(${tilt}deg)`;
                     
-                    if (tilt > 15) {
-                        tiltVis.style.backgroundColor = 'rgba(255, 0, 0, 0.6)';
-                        tiltVis.style.borderColor = '#FF0000';
-                        document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FF0000';
-                    } else {
-                        tiltVis.style.backgroundColor = 'rgba(255, 215, 0, 0.6)';
-                        tiltVis.style.borderColor = '#FFD700';
-                        document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FFD700';
+                    const horizon = document.getElementById(`ai-horizon-${dev.device_id}`);
+                    if (horizon) {
+                        horizon.style.transform = `rotate(${-tilt}deg)`;
+                        
+                        if (tilt > 15) {
+                            horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B0000 50%)'; // Redish ground
+                            document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FF0000';
+                        } else {
+                            horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%)'; // Brown ground
+                            document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FFD700';
+                        }
                     }
 
                     // Fetch History for Chart
@@ -188,8 +289,7 @@
                 const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}));
                 const dataWater = history.map(h => h.water_level || 0);
                 const dataVib = history.map(h => h.vibration || 0);
-                // Optionally add Tilt dataset if it's a landslide sensor
-                // const dataTilt = history.map(h => h.tilt || 0);
+                const dataSoil = history.map(h => h.soil_moisture || 0);
 
                 const ctx = document.getElementById(`chart-${deviceId}`).getContext('2d');
 
@@ -198,6 +298,7 @@
                     charts[deviceId].data.labels = labels;
                     charts[deviceId].data.datasets[0].data = dataWater;
                     charts[deviceId].data.datasets[1].data = dataVib;
+                    charts[deviceId].data.datasets[2].data = dataSoil;
                     charts[deviceId].update();
                 } else {
                     // Create new chart
@@ -221,6 +322,14 @@
                                     borderColor: '#FFD700',
                                     backgroundColor: 'transparent',
                                     borderDash: [5, 5],
+                                    tension: 0.4,
+                                    pointRadius: 0
+                                },
+                                {
+                                    label: 'Soil',
+                                    data: dataSoil,
+                                    borderColor: '#00FF00',
+                                    backgroundColor: 'transparent',
                                     tension: 0.4,
                                     pointRadius: 0
                                 }
@@ -247,8 +356,8 @@
             }
         }
 
-        // Auto refresh every 5 seconds
-        setInterval(loadAllData, 5000);
+        // Auto refresh every 2 seconds
+        setInterval(loadAllData, 2000);
         loadAllData();
     </script>
 </body>

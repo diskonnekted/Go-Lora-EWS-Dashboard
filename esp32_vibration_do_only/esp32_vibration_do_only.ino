@@ -35,10 +35,21 @@ Preferences preferences;
 // Pin Definitions
 const int triggerPin = 0; // Flash Button (GPIO 0) to reset settings
 const int ledPin = 2;     // Built-in LED
+ const int vibDoPin = 35; // Digital vibration input (adjust if needed)
 
 // Variables
 bool shouldSaveConfig = false;
 unsigned long lastSendTime = 0;
+ 
+ volatile unsigned long eventCount = 0;
+ unsigned long prevEventCount = 0;
+ const int BUCKETS = 10;
+ uint16_t bucket[BUCKETS] = {0};
+ int bucketIdx = 0;
+ unsigned long lastBucketMs = 0;
+ const int BUCKET_MS = 100;
+ const int SUM_MAX = 40;
+ int idleLevel = HIGH;
 
 // Callback notifying us of the need to save config
 void saveConfigCallback () {
@@ -56,6 +67,10 @@ void setup() {
   pinMode(triggerPin, INPUT_PULLUP);
   pinMode(ledPin, OUTPUT);
   digitalWrite(ledPin, LOW);
+   pinMode(vibDoPin, INPUT_PULLUP);
+   int highCount = 0;
+   for (int i = 0; i < 40; i++) { if (digitalRead(vibDoPin) == HIGH) highCount++; delay(5); }
+   idleLevel = (highCount >= 20) ? HIGH : LOW;
 
   // 2. Initialize Preferences
   preferences.begin("ews-config", false);
@@ -137,6 +152,19 @@ void setup() {
 }
 
 void loop() {
+  unsigned long now = millis();
+  int dig = digitalRead(vibDoPin);
+  static unsigned long lastEdgeMs = 0;
+  static unsigned long lastVibMs = 0;
+  if (dig != idleLevel) { if (now - lastEdgeMs >= 40) { eventCount++; lastVibMs = now; lastEdgeMs = now; } }
+  if (now - lastBucketMs >= BUCKET_MS) {
+    unsigned long delta = eventCount - prevEventCount;
+    prevEventCount = eventCount;
+    bucketIdx = (bucketIdx + 1) % BUCKETS;
+    bucket[bucketIdx] = (uint16_t)delta;
+    lastBucketMs = now;
+  }
+ 
   // Send Data every 10 seconds
   if (millis() - lastSendTime > 10000) {
     sendTelemetry();
@@ -159,14 +187,18 @@ void sendTelemetry() {
     HTTPClient http;
     client.setTimeout(5000);
 
-    // Dummy Sensor Data (Replace with real readings)
-    // Using manual JSON string construction for compatibility
+    int sum = 0;
+    for (int i = 0; i < BUCKETS; i++) sum += bucket[i];
+    int vibIntensity = map(sum, 0, SUM_MAX, 0, 100);
+    if (vibIntensity < 0) vibIntensity = 0;
+    if (vibIntensity > 100) vibIntensity = 100;
+ 
     String requestBody = "{";
     requestBody += "\"device_id\":\"" + String(deviceId) + "\",";
     requestBody += "\"lat\":0.0,";
     requestBody += "\"lon\":0.0,";
     requestBody += "\"water_level\":0.01,"; // Dummy
-    requestBody += "\"vibration\":0.0,";     // Dummy
+    requestBody += "\"vibration\":" + String(vibIntensity) + ",";     // Digital->Analog mapped %
     requestBody += "\"tilt\":0.0,";          // Dummy
     requestBody += "\"battery\":100.0";      // Dummy
     requestBody += "}";
