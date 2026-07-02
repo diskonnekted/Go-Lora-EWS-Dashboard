@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual — Orion EWS</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --panel: #1a1a1a;
+      --panel2: #151515;
+      --text: #eaeaea;
+      --muted: #a0a0a0;
+      --border: #2c2c2c;
+      --brand: #00ffff;
+      --link: #7dd3fc;
+      --code: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(20,20,20,0.95);
+      backdrop-filter: blur(6px);
+    }
+    .topbar .left { display: flex; gap: 12px; align-items: center; }
+    .brand { color: var(--brand); font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .pill.primary { background: var(--brand); color: #000; border-color: var(--brand); }
+
+    .layout { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 54px); }
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--panel2);
+      padding: 14px;
+      overflow: auto;
+    }
+    .content {
+      padding: 18px 20px;
+      overflow: auto;
+    }
+    .search { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); outline: none; }
+    .search:focus { border-color: var(--brand); }
+    .doclist { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .docitem {
+      padding: 10px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      cursor: pointer;
+    }
+    .docitem.active { border-color: var(--brand); box-shadow: 0 0 0 1px rgba(0,255,255,0.2) inset; }
+    .docitem .title { font-weight: 900; }
+    .docitem .desc { margin-top: 4px; color: var(--muted); font-size: 0.85rem; }
+
+    .md h1, .md h2, .md h3, .md h4 { margin: 16px 0 10px 0; }
+    .md h1 { font-size: 1.6rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .md h2 { font-size: 1.25rem; margin-top: 22px; }
+    .md h3 { font-size: 1.1rem; color: #d7d7d7; }
+    .md p { line-height: 1.6; margin: 10px 0; }
+    .md ul { margin: 10px 0 10px 20px; }
+    .md li { margin: 6px 0; }
+    .md code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .md pre {
+      background: #0b1220;
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 12px;
+      border-radius: 12px;
+      overflow: auto;
+    }
+    .md pre code { background: transparent; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="left">
+      <div class="brand">Orion EWS Manual</div>
+      <a class="pill" href="/" rel="noopener">Map</a>
+      <a class="pill" href="/monitor" rel="noopener">Monitor</a>
+      <a class="pill" href="/admin" rel="noopener">Admin</a>
+      <a class="pill" href="/logs" rel="noopener">Logs</a>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button class="pill" id="btn-raw" type="button">Raw</button>
+      <button class="pill primary" id="btn-refresh" type="button">Reload</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <input class="search" id="search" placeholder="Cari dokumen..." />
+      <div class="doclist" id="doclist"></div>
+      <div class="meta" id="localpath">Sumber: /manual/md/</div>
+    </aside>
+    <main class="content">
+      <div class="meta" id="docmeta"></div>
+      <div class="md" id="doc"></div>
+      <pre id="raw" style="display:none; margin-top:14px;"></pre>
+    </main>
+  </div>
+
+  <script>
+    const docs = [
+      { file: 'MANUAL_BOOK.md', title: 'Manual Book (Aplikasi)', desc: 'Panduan penggunaan aplikasi: user/admin/deploy/logs.' },
+      { file: 'EWS_SETUP_ALL_SENSORS.md', title: 'Setup EWS (Semua Sensor)', desc: 'Wiring, voltase, kalibrasi, validasi semua sensor.' },
+      { file: 'WIRING_DEVKIT_SOIL.md', title: 'Wiring Soil + HC-SR04', desc: 'Panduan wiring soil analog dan HC-SR04.' },
+      { file: 'ESP32_LONGSOR_GPS_V3_AUTObaud.md', title: 'Firmware Longsor v3 (Auto-baud)', desc: 'SoftAP + GPS auto-baud + tilt latch.' },
+      { file: 'ESP32_SIMULATOR_FULL_SENSORS.md', title: 'Firmware Simulator (Full Sensors)', desc: 'Simulasi semua sensor untuk test dashboard/log.' }
+    ];
+
+    const els = {
+      search: document.getElementById('search'),
+      doclist: document.getElementById('doclist'),
+      doc: document.getElementById('doc'),
+      raw: document.getElementById('raw'),
+      meta: document.getElementById('docmeta'),
+      btnRaw: document.getElementById('btn-raw'),
+      btnRefresh: document.getElementById('btn-refresh')
+    };
+
+    let activeFile = '';
+    let rawMode = false;
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderInline(text) {
+      let out = escapeHtml(text);
+      out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, label, href) => {
+        const safeHref = href.trim();
+        return `<a href="${escapeHtml(safeHref)}">${escapeHtml(label)}</a>`;
+      });
+      return out;
+    }
+
+    function mdToHtml(md) {
+      const lines = String(md).replace(/\r\n/g, '\n').split('\n');
+      const out = [];
+      let inCode = false;
+      let codeLang = '';
+      let listOpen = false;
+
+      const closeList = () => {
+        if (listOpen) {
+          out.push('</ul>');
+          listOpen = false;
+        }
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        if (line.startsWith('```')) {
+          if (!inCode) {
+            closeList();
+            inCode = true;
+            codeLang = line.slice(3).trim();
+            out.push(`<pre><code data-lang="${escapeHtml(codeLang)}">`);
+          } else {
+            inCode = false;
+            out.push('</code></pre>');
+          }
+          continue;
+        }
+
+        if (inCode) {
+          out.push(escapeHtml(line) + '\n');
+          continue;
+        }
+
+        const h = line.match(/^(#{1,4})\s+(.*)$/);
+        if (h) {
+          closeList();
+          const level = h[1].length;
+          const text = h[2].trim();
+          out.push(`<h${level}>${renderInline(text)}</h${level}>`);
+          continue;
+        }
+
+        const li = line.match(/^\s*-\s+(.*)$/);
+        if (li) {
+          if (!listOpen) {
+            out.push('<ul>');
+            listOpen = true;
+          }
+          out.push(`<li>${renderInline(li[1].trim())}</li>`);
+          continue;
+        }
+
+        if (line.trim() === '') {
+          closeList();
+          continue;
+        }
+
+        closeList();
+        out.push(`<p>${renderInline(line)}</p>`);
+      }
+
+      closeList();
+      if (inCode) out.push('</code></pre>');
+      return out.join('\n');
+    }
+
+    function normalizeMdHref(href) {
+      const h = String(href || '').trim();
+      if (!h) return '';
+      if (h.startsWith('file:///')) {
+        const base = h.split('/').pop();
+        if (base && base.toLowerCase().endsWith('.md')) return base;
+      }
+      if (h.toLowerCase().endsWith('.md')) {
+        const base = h.split('/').pop();
+        return base;
+      }
+      return '';
+    }
+
+    function wireInternalLinks() {
+      els.doc.querySelectorAll('a[href]').forEach(a => {
+        const mdFile = normalizeMdHref(a.getAttribute('href'));
+        if (!mdFile) return;
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          openDoc(mdFile);
+        });
+      });
+    }
+
+    function setActive(file) {
+      activeFile = file;
+      els.doclist.querySelectorAll('.docitem').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-file') === file);
+      });
+    }
+
+    function renderList() {
+      const q = (els.search.value || '').trim().toLowerCase();
+      const filtered = q
+        ? docs.filter(d => (d.title + ' ' + d.desc + ' ' + d.file).toLowerCase().includes(q))
+        : docs;
+
+      els.doclist.innerHTML = filtered.map(d => {
+        return `
+          <div class="docitem" data-file="${escapeHtml(d.file)}">
+            <div class="title">${escapeHtml(d.title)}</div>
+            <div class="desc">${escapeHtml(d.desc)}</div>
+          </div>
+        `;
+      }).join('');
+
+      els.doclist.querySelectorAll('.docitem').forEach(el => {
+        el.addEventListener('click', () => openDoc(el.getAttribute('data-file')));
+      });
+
+      if (activeFile) setActive(activeFile);
+    }
+
+    async function fetchText(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      return await res.text();
+    }
+
+    function setRaw(md) {
+      els.raw.textContent = md;
+    }
+
+    async function openDoc(file) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('doc', file);
+      window.history.replaceState({}, '', url.toString());
+
+      setActive(file);
+      els.meta.textContent = `Dokumen: ${file}`;
+      els.doc.innerHTML = '<p>loading...</p>';
+
+      try {
+        const md = await fetchText(`/manual/md/${encodeURIComponent(file)}`);
+        setRaw(md);
+        els.doc.innerHTML = mdToHtml(md);
+        wireInternalLinks();
+      } catch (e) {
+        els.doc.innerHTML = `<p>Gagal memuat dokumen: <span class="mono">${escapeHtml(String(e.message || e))}</span></p>`;
+      }
+    }
+
+    function toggleRaw() {
+      rawMode = !rawMode;
+      els.raw.style.display = rawMode ? 'block' : 'none';
+      els.btnRaw.textContent = rawMode ? 'Rendered' : 'Raw';
+    }
+
+    els.search.addEventListener('input', renderList);
+    els.btnRaw.addEventListener('click', toggleRaw);
+    els.btnRefresh.addEventListener('click', () => openDoc(activeFile || (docs[0] && docs[0].file)));
+
+    (function init() {
+      renderList();
+      const docParam = new URL(window.location.href).searchParams.get('doc');
+      const first = docParam || (docs[0] && docs[0].file) || 'MANUAL_BOOK.md';
+      openDoc(first);
+    })();
+  </script>
+</body>
+</html>
+

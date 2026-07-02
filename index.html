@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>EWS Dashboard - Banjarnegara</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -18,6 +19,7 @@
             top: 20px;
             right: 20px;
             width: 380px;
+            max-height: calc(100vh - 40px);
             background: rgba(20, 20, 20, 0.95);
             padding: 24px;
             border-radius: 16px;
@@ -27,6 +29,10 @@
             display: flex;
             flex-direction: column;
             gap: 16px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
         }
 
         h1 { 
@@ -146,42 +152,128 @@
             font-weight: 500;
         }
 
-        /* Checkbox Style */
-        .layer-control {
-            background: #252525;
-            padding: 16px;
+        /* Zoom Control Styling */
+        .leaflet-control-zoom {
+            border: 1px solid #333 !important;
+            background: #1a1a1a !important;
+            border-radius: 8px !important;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+        }
+        .leaflet-control-zoom a {
+            background: #1a1a1a !important;
+            color: #00FFFF !important;
+            border-bottom: 1px solid #333 !important;
+            transition: all 0.2s;
+        }
+        .leaflet-control-zoom a:hover {
+            background: #333 !important;
+            color: #fff !important;
+        }
+        .leaflet-control-zoom a:last-child {
+            border-bottom: none !important;
+        }
+        .leaflet-control-zoom-in { border-top-left-radius: 8px !important; border-top-right-radius: 8px !important; }
+        .leaflet-control-zoom-out { border-bottom-left-radius: 8px !important; border-bottom-right-radius: 8px !important; }
+
+        .layer-control-template { display: none; }
+
+        .map-layer-control {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .map-layer-control-toggle {
+            width: 34px !important;
+            height: 34px !important;
+            line-height: 34px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: rgba(20, 20, 20, 0.95) !important;
+            border: 1px solid #333 !important;
+            color: #00FFFF !important;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+            text-decoration: none !important;
+        }
+
+        .map-layer-control-toggle:hover {
+            background: #333 !important;
+            color: #fff !important;
+        }
+
+        .map-layer-control-toggle svg {
+            width: 18px;
+            height: 18px;
+            display: block;
+        }
+
+        .map-layer-control-panel {
+            margin-top: 8px;
+            width: 240px;
+            max-height: 65vh;
+            overflow: auto;
+            background: rgba(20, 20, 20, 0.95);
+            padding: 14px;
             border-radius: 12px;
             border: 1px solid #333;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            display: none;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
         }
+
+        .map-layer-control-panel.is-open { display: block; }
+
+        /* Checkbox Style - Compact */
         .layer-control h3 {
-            margin: 0 0 12px 0;
-            font-size: 0.85rem;
-            color: #888;
+            margin: 0 0 10px 0;
+            font-size: 0.9rem;
+            color: #00FFFF;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             border-bottom: 1px solid #444;
             padding-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
         .layer-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
+            display: flex;
+            flex-direction: column;
             gap: 8px;
         }
         .layer-item {
             display: flex;
             align-items: center;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
         }
+        .layer-item:last-child { border-bottom: none; }
+        
         .layer-item input {
             accent-color: #00FFFF;
-            margin-right: 8px;
+            margin-right: 10px;
             cursor: pointer;
+            width: 16px;
+            height: 16px;
         }
         .layer-item label {
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             cursor: pointer;
             color: #ddd;
+            flex: 1;
         }
-
+        .layer-item i {
+            width: 20px;
+            text-align: center;
+            color: #888;
+            margin-right: 5px;
+            font-size: 0.8rem;
+        }
 
         /* Tooltip Style */
         .dark-tooltip {
@@ -236,56 +328,574 @@
 
         /* Navigation Buttons */
         .nav-buttons {
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             gap: 10px;
             margin-bottom: 20px;
         }
         .btn-nav {
-            flex: 1;
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
             color: #00FFFF;
-            border: 1px solid #00FFFF;
-            padding: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            padding: 10px;
             text-align: center;
             text-decoration: none;
-            border-radius: 6px;
+            border-radius: 8px;
             font-size: 0.8rem;
-            font-weight: bold;
-            transition: all 0.3s;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .btn-nav:hover {
-            background: #00FFFF;
-            color: #000;
+            background: rgba(0, 255, 255, 0.1);
+            border-color: #00FFFF;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
+            transform: translateY(-2px);
         }
+        .btn-nav i { font-size: 1rem; }
+        .lora-tooltip {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #00FF00;
+            color: #00FF00;
+            font-size: 0.7rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+
+        /* Attitude Indicator (Artificial Horizon) */
+        .attitude-indicator {
+            width: 80px;
+            height: 80px;
+            background: #222;
+            border-radius: 50%;
+            position: relative;
+            border: 4px solid #444;
+            overflow: hidden;
+            box-shadow: inset 0 0 10px #000, 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        .ai-horizon {
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%);
+            border-radius: 50%;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: center;
+        }
+
+        .ai-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #fff;
+            transform: translateY(-50%);
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+        }
+
+        .ai-mask {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+        }
+
+        .ai-plane {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 20%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .ai-wing-left, .ai-wing-right {
+            width: 35%;
+            height: 4px;
+            background: #FFD700; /* Yellow/Gold */
+            border: 1px solid #000;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .ai-wing-left { margin-right: 5px; border-radius: 2px 0 0 2px; }
+        .ai-wing-right { margin-left: 5px; border-radius: 0 2px 2px 0; }
+
+        .ai-dot {
+            width: 6px;
+            height: 6px;
+            background: #FFD700;
+            border-radius: 50%;
+            border: 1px solid #000;
+        }
+
+        /* Ticks for Roll (Top) */
+        .ai-tick {
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            width: 2px;
+            height: 6px;
+            background: #fff;
+            transform: translateX(-50%);
+        }
+        .ai-tick-l { transform: translateX(-50%) rotate(-30deg); transform-origin: 50% 35px; }
+        .ai-tick-r { transform: translateX(-50%) rotate(30deg); transform-origin: 50% 35px; }
+
+        /* Dark Theme Popup Overrides - Modern Glassmorphism */
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(20, 20, 20, 0.95) !important;
+            backdrop-filter: blur(10px);
+            color: #eee !important;
+            border: 1px solid #444;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+            border-radius: 12px;
+        }
+        .leaflet-popup-content {
+            margin: 0 !important;
+            line-height: 1.5;
+            min-width: 260px !important;
+        }
+        .leaflet-container a.leaflet-popup-close-button {
+            color: #aaa;
+            font-size: 20px;
+            padding: 12px 12px 0 0;
+            transition: color 0.2s;
+            z-index: 10;
+        }
+        .leaflet-container a.leaflet-popup-close-button:hover {
+            color: #fff;
+        }
+        
+        /* Popup Header */
+        .popup-header {
+            padding: 16px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px 12px 0 0;
+        }
+        
+        .popup-icon-box {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #444;
+            font-size: 18px;
+        }
+
+        .popup-title {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.5px;
+            line-height: 1.2;
+        }
+
+        .popup-subtitle {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 2px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Popup Body */
+        .popup-body {
+            padding: 16px;
+        }
+
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .popup-row:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .popup-label {
+            font-size: 12px;
+            color: #888;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .popup-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-left: auto;
+        }
+
+        /* CCTV Button in Popup */
+        .popup-action {
+            margin-top: 16px;
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
     </style>
 </head>
 <body>
+    <div id="disclaimer-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(8px);">
+        <div style="background: #1a1a1a; padding: 30px; border-radius: 12px; width: 500px; border: 1px solid #333; box-shadow: 0 0 50px rgba(0,255,255,0.1); text-align: center;">
+            <img src="/data/orion-light.png" alt="Orion Logo" style="height: 60px; margin-bottom: 20px; filter: drop-shadow(0 0 10px rgba(0,255,255,0.3));">
+            <h2 style="color: #00FFFF; margin: 0 0 15px 0; font-size: 1.5rem; text-transform: uppercase;">PERINGATAN & PENAFIAN</h2>
+            <div style="color: #ccc; font-size: 0.9rem; line-height: 1.6; margin-bottom: 20px; text-align: justify; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px;">
+                <p style="margin-top: 0;"><strong>Aplikasi Dashboard EWS ini adalah properti intelektual milik Orion Constellis.</strong></p>
+                <p>Data dan informasi yang disajikan dalam sistem ini bersifat rahasia dan hanya diperuntukkan bagi personel yang berwenang. Segala bentuk penggunaan, penyalinan, distribusi, atau manipulasi data tanpa izin tertulis adalah dilarang keras dan dapat dikenakan sanksi hukum.</p>
+                <p style="margin-bottom: 0;">Orion Constellis <strong>TIDAK BERTANGGUNG JAWAB</strong> atas segala bentuk penyalahgunaan, kerugian materiil maupun immateriil, atau konsekuensi lain yang timbul akibat penggunaan data dari aplikasi ini secara tidak bertanggung jawab.</p>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px;">
+                <input type="checkbox" id="agree-check" style="width: 18px; height: 18px; accent-color: #00FFFF; cursor: pointer;">
+                <label for="agree-check" style="color: #fff; cursor: pointer; font-size: 0.9rem;">Saya mengerti dan menyetujui ketentuan di atas.</label>
+            </div>
+            <button id="btn-enter" onclick="acceptDisclaimer()" disabled style="background: #333; color: #777; border: 1px solid #444; padding: 12px 30px; border-radius: 6px; font-weight: bold; cursor: not-allowed; transition: all 0.3s;">MASUK DASHBOARD</button>
+        </div>
+    </div>
+
+    <div id="cctv-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 9999; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px);">
+        <div style="background: #1a1a1a; padding: 20px; border-radius: 12px; width: 90%; max-width: 800px; border: 1px solid #333; box-shadow: 0 0 50px rgba(0,255,255,0.2); display: flex; flex-direction: column; align-items: center;">
+            <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px;">
+                <h2 id="cctv-title" style="color: #00FFFF; margin: 0; font-size: 1.2rem; text-transform: uppercase; display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-video"></i> LIVE STREAM
+                </h2>
+                <button onclick="closeCCTV()" style="background: transparent; border: none; color: #ff4444; font-size: 1.5rem; cursor: pointer; transition: transform 0.2s;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div style="width: 100%; background: #000; border-radius: 8px; overflow: hidden; position: relative; min-height: 240px; display: flex; justify-content: center; align-items: center;">
+                <div id="cctv-loader" style="color: #00FFFF; position: absolute;">CONNECTING...</div>
+                <img id="cctv-feed" src="" alt="Live Feed" style="width: 100%; height: auto; display: block; position: relative; z-index: 2;" onerror="this.style.display='none'; document.getElementById('cctv-error').style.display='block';">
+                <div id="cctv-error" style="display: none; color: #ff4444; text-align: center; position: absolute; z-index: 1;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size: 3rem; margin-bottom: 10px;"></i><br>
+                    SIGNAL LOST / OFFLINE
+                </div>
+            </div>
+            
+            <div style="margin-top: 15px; color: #666; font-size: 0.8rem; width: 100%; text-align: left;">
+                <i class="fa-solid fa-circle-info"></i> Pastikan perangkat terhubung ke jaringan yang sama atau memiliki IP publik.
+            </div>
+        </div>
+    </div>
+
     <div id="loading-overlay">
         <div class="spinner"></div>
         <div id="loading-text">LOADING DATA...</div>
     </div>
     <div id="map"></div>
+    
+    <!-- Left Sidebar: Map Layers -->
+    <div id="basemap-control-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-map"></i> Basemap</h3>
+        <div class="layer-grid" style="margin-bottom: 15px;">
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-dark" checked onclick="switchBasemap('dark')">
+                <i class="fa-solid fa-moon"></i>
+                <label for="base-dark">Dark Mode</label>
+            </div>
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-satellite" onclick="switchBasemap('satellite')">
+                <i class="fa-solid fa-satellite"></i>
+                <label for="base-satellite">Satellite (Esri)</label>
+            </div>
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-hybrid" onclick="switchBasemap('hybrid')">
+                <i class="fa-solid fa-earth-asia"></i>
+                <label for="base-hybrid">Hybrid</label>
+            </div>
+            <div class="layer-item">
+                <input type="radio" name="basemap" id="base-osm" onclick="switchBasemap('osm')">
+                <i class="fa-solid fa-map"></i>
+                <label for="base-osm">OpenStreetMap</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="overlay-standard-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-layer-group"></i> Overlay Standar</h3>
+        <div class="layer-grid">
+            <div class="layer-item">
+                <input type="checkbox" id="layer-admin" checked>
+                <i class="fa-regular fa-map"></i>
+                <label for="layer-admin">Batas Admin</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-buildings">
+                <i class="fa-solid fa-building"></i>
+                <label for="layer-buildings">Bangunan</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-roads">
+                <i class="fa-solid fa-road"></i>
+                <label for="layer-roads">Jalan</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-contour">
+                <i class="fa-solid fa-mountain"></i>
+                <label for="layer-contour">Kontur</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-soil">
+                <i class="fa-solid fa-cubes-stacked"></i>
+                <label for="layer-soil">Tanah</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-water">
+                <i class="fa-solid fa-water"></i>
+                <label for="layer-water">Air</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-rivers">
+                <i class="fa-solid fa-water" style="transform: rotate(90deg);"></i>
+                <label for="layer-rivers">Sungai</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="overlay-inarisk-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-triangle-exclamation"></i> InaRISK</h3>
+        <div class="layer-grid">
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard">
+                <i class="fa-solid fa-hill-rockslide"></i>
+                <label for="layer-inarisk-hazard">Bahaya Longsor</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-risk">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <label for="layer-inarisk-risk">Risiko Longsor</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-flood">
+                <i class="fa-solid fa-water"></i>
+                <label for="layer-inarisk-hazard-flood">Bahaya Banjir</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-risk-flood">
+                <i class="fa-solid fa-house-flood-water"></i>
+                <label for="layer-inarisk-risk-flood">Risiko Banjir</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-flashflood">
+                <i class="fa-solid fa-water"></i>
+                <label for="layer-inarisk-hazard-flashflood">Bahaya Banjir Bandang</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-earthquake">
+                <i class="fa-solid fa-bolt"></i>
+                <label for="layer-inarisk-hazard-earthquake">Bahaya Gempa Bumi</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-extreme-weather">
+                <i class="fa-solid fa-cloud-showers-heavy"></i>
+                <label for="layer-inarisk-hazard-extreme-weather">Bahaya Cuaca Ekstrim</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-drought">
+                <i class="fa-solid fa-sun"></i>
+                <label for="layer-inarisk-hazard-drought">Bahaya Kekeringan</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-wildfire">
+                <i class="fa-solid fa-fire"></i>
+                <label for="layer-inarisk-hazard-wildfire">Bahaya Karhutla</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-hazard-tsunami">
+                <i class="fa-solid fa-wave-square"></i>
+                <label for="layer-inarisk-hazard-tsunami">Bahaya Tsunami</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-multi-hazard">
+                <i class="fa-solid fa-layer-group"></i>
+                <label for="layer-inarisk-multi-hazard">Indeks Multi Bahaya</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-inarisk-capacity">
+                <i class="fa-solid fa-shield-halved"></i>
+                <label for="layer-inarisk-capacity">Indeks Kapasitas</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="overlay-hidromet-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-cloud-rain"></i> Hidromet</h3>
+        <div class="layer-grid">
+            <div class="layer-item">
+                <input type="checkbox" id="layer-imerg-rain">
+                <i class="fa-solid fa-cloud-rain"></i>
+                <label for="layer-imerg-rain">Curah Hujan (GPM IMERG)</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-sipasti-waterlevel">
+                <i class="fa-solid fa-water"></i>
+                <label for="layer-sipasti-waterlevel">SIPASTI Muka Air Tanah</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-sipasti-gnss">
+                <i class="fa-solid fa-satellite"></i>
+                <label for="layer-sipasti-gnss">SIPASTI GNSS Subsidence</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-sipasti-quality">
+                <i class="fa-solid fa-vial"></i>
+                <label for="layer-sipasti-quality">SIPASTI Kualitas Air</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="overlay-global-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-earth-asia"></i> Global</h3>
+        <div class="layer-grid">
+            <div class="layer-item">
+                <input type="checkbox" id="layer-whymap-gwr">
+                <i class="fa-solid fa-droplet"></i>
+                <label for="layer-whymap-gwr">WHYMAP Groundwater (BGR)</label>
+            </div>
+        </div>
+    </div>
+
+    <div id="legend-control-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-list"></i> Legenda</h3>
+        <div id="legend-empty" style="color:#aaa; font-size:0.85rem; font-style:italic; padding:4px 0;">
+            Aktifkan layer untuk menampilkan legenda.
+        </div>
+        <div id="legend-content" class="layer-grid"></div>
+    </div>
+    <div id="cctv-control-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-video"></i> CCTV</h3>
+        <div style="display:grid; gap:8px;">
+            <div style="display:grid; gap:6px;">
+                <label style="color:#ddd; font-size:0.85rem;">URL Stream</label>
+                <input id="cctv-url" type="text" value="/cctv/test.mjpeg" style="width:100%; padding:8px; border-radius:8px; border:1px solid #333; background:#111; color:#ddd;">
+            </div>
+            <div style="display:grid; gap:6px;">
+                <label style="color:#ddd; font-size:0.85rem;">Tipe</label>
+                <select id="cctv-type" style="width:100%; padding:8px; border-radius:8px; border:1px solid #333; background:#111; color:#ddd;">
+                    <option value="mjpeg">MJPEG (img)</option>
+                    <option value="video">MP4/Web (video)</option>
+                </select>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button id="cctv-start" class="btn-nav" style="flex:1; cursor:pointer;"><i class="fa-solid fa-play"></i> Start</button>
+                <button id="cctv-stop" class="btn-nav" style="flex:1; cursor:pointer; background:#552222; border-color:#ff4444;"><i class="fa-solid fa-stop"></i> Stop</button>
+            </div>
+            <div id="cctv-view" style="width:100%; aspect-ratio:16/9; border-radius:10px; border:1px solid #333; background:#0b0b0b; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                <div style="color:#aaa; font-size:0.85rem; font-style:italic;">Klik Start untuk memulai.</div>
+            </div>
+            <div style="color:#888; font-size:0.78rem; line-height:1.25;">
+                Untuk uji lokal gunakan <span style="color:#ddd;">/cctv/test.mjpeg</span>. Untuk RTSP perlu converter ke MJPEG/HLS/WebRTC.
+            </div>
+        </div>
+    </div>
     <div class="overlay">
+    <div id="satellite-control-template" class="layer-control-template layer-control">
+        <h3><i class="fa-solid fa-satellite"></i> Satelit View</h3>
+        <div class="layer-grid">
+            <div class="layer-item">
+                <input type="checkbox" id="layer-sat-truecolor">
+                <i class="fa-solid fa-earth-asia"></i>
+                <label for="layer-sat-truecolor">True Color (VIIRS)</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-sat-hotspot" checked>
+                <i class="fa-solid fa-fire"></i>
+                <label for="layer-sat-hotspot">Hotspot Kebakaran</label>
+            </div>
+            <div class="layer-item">
+                <input type="checkbox" id="layer-sat-cloud">
+                <i class="fa-solid fa-cloud"></i>
+                <label for="layer-sat-cloud">Cloud</label>
+            </div>
+        </div>
+    </div>
+
         <h1>
             <a href="https://orion.clasnet.co.id" target="_blank" style="text-decoration:none; display:flex; align-items:center; gap:10px;">
-                <img src="/data/orion-light.png" alt="Orion Logo" style="height: 32px; filter: drop-shadow(0 0 4px rgba(0,255,255,0.3));">
+                <img src="/logo.png" onerror="this.src='/data/orion-light.png'" alt="Logo" style="height: 40px; border-radius: 4px;">
             </a>
-            <span style="border-left: 2px solid #333; padding-left: 10px; color: #fff;">DASHBOARD EWS</span>
+            <span style="border-left: 2px solid #333; padding-left: 10px; color: #fff; font-size: 1.1rem;">DASHBOARD EWS</span>
         </h1>
         
         <div class="nav-buttons">
-            <a href="/monitor" class="btn-nav"><i class="fa-solid fa-table-columns"></i> MONITOR</a>
-            <a href="/admin" class="btn-nav"><i class="fa-solid fa-gears"></i> ADMIN</a>
-            <a href="/about.html" class="btn-nav"><i class="fa-solid fa-circle-info"></i> ABOUT</a>
+            <a href="/monitor" class="btn-nav"><i class="fa-solid fa-table-columns"></i> Monitor</a>
+            <a href="/test_los" class="btn-nav" target="_blank"><i class="fa-solid fa-tower-cell"></i> Check LoS</a>
+            <button onclick="toggleLoraPanel()" class="btn-nav" style="cursor:pointer;"><i class="fa-solid fa-network-wired"></i> LoRa Demo</button>
+            <a href="/admin" class="btn-nav"><i class="fa-solid fa-gears"></i> Admin</a>
+            <a href="/about.html" class="btn-nav" style="grid-column: span 2;"><i class="fa-solid fa-circle-info"></i> About System</a>
         </div>
         
+        <!-- LoRa Simulation Panel -->
+        <div id="lora-panel" style="display:none; background:#252525; padding:10px; border-radius:8px; border:1px solid #444; margin-bottom:15px;">
+            <h3 style="margin:0 0 10px 0; font-size:0.9rem; color:#00FFFF; border-bottom:1px solid #444; padding-bottom:5px;">LoRa Simulation</h3>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">
+                <button onclick="setLoraMode('gateway')" class="btn-nav" id="btn-add-gw"><i class="fa-solid fa-broadcast-tower"></i> Add Gateway</button>
+                <button onclick="setLoraMode('node')" class="btn-nav" id="btn-add-node"><i class="fa-solid fa-microchip"></i> Add Node</button>
+                <button onclick="setLoraMode('connect')" class="btn-nav" id="btn-connect" style="grid-column:span 2;"><i class="fa-solid fa-share-nodes"></i> Draw Connection</button>
+                <button onclick="clearLoraDemo()" class="btn-nav" style="grid-column:span 2; background:#552222; border-color:#ff4444;"><i class="fa-solid fa-trash"></i> Clear Demo</button>
+            </div>
+            <div id="lora-status" style="margin-top:8px; font-size:0.8rem; color:#aaa; font-style:italic;">Ready</div>
+        </div>
+
         <div>
             <select id="device-select">
                 <option value="">Select Device...</option>
             </select>
         </div>
 
-        <div class="status-grid">
+        <div class="status-grid" id="device-status-grid" style="display:none;">
             <div class="status-card" style="grid-column: span 2;">
                 <span class="status-label"><i class="fa-solid fa-microchip"></i> Device Name</span>
                 <span id="dev-name" class="status-value">-</span>
@@ -311,77 +921,1006 @@
                 <span id="last-update" class="status-value" style="font-size: 0.8rem; font-weight: 400;">-</span>
             </div>
 
-            <!-- Visual Tilt Card -->
+            <!-- Soil Moisture Card -->
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-droplet"></i> Soil Moisture</span>
+                <span id="soil-moisture" class="status-value" style="color: #00FF00;">-</span>
+            </div>
+
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-cloud-rain"></i> Rain 24h (Model)</span>
+                <span id="hydro-rain-24h" class="status-value">-</span>
+            </div>
+
+            <div class="status-card">
+                <span class="status-label"><i class="fa-solid fa-cloud-showers-heavy"></i> Rain 72h (Model)</span>
+                <span id="hydro-rain-72h" class="status-value">-</span>
+            </div>
+
+            <div class="status-card" style="grid-column: span 2;">
+                <span class="status-label"><i class="fa-solid fa-triangle-exclamation"></i> Landslide Risk (Model)</span>
+                <span id="hydro-risk" class="status-value">-</span>
+            </div>
+
+            <!-- Visual Tilt Card (Attitude Indicator) -->
             <div class="status-card" style="grid-column: span 2; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
                 <div>
                     <span class="status-label"><i class="fa-solid fa-ruler-combined"></i> Tilt Angle</span>
                     <span id="tilt-value" class="status-value" style="color: #FFD700;">-</span>
                 </div>
-                <div style="width: 80px; height: 80px; background: #333; border-radius: 50%; position: relative; border: 2px solid #555; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 10px #000;">
-                    <!-- Ground Line -->
-                    <div style="position: absolute; width: 100%; height: 2px; background: #666; top: 50%;"></div>
-                    <!-- Sensor Box -->
-                    <div id="tilt-visual" style="width: 40px; height: 40px; background: rgba(0,255,255,0.6); border: 2px solid #00FFFF; border-radius: 4px; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; justify-content: center; align-items: center; box-shadow: 0 0 10px rgba(0,255,255,0.4);">
-                        <i class="fa-solid fa-arrow-up" style="font-size: 24px; color: #FFFFFF; font-weight: 900; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8));"></i>
+                
+                <!-- Artificial Horizon -->
+                <div class="attitude-indicator">
+                    <div id="ai-horizon" class="ai-horizon">
+                        <!-- Sky and Ground are gradients in CSS -->
+                        <div class="ai-line"></div>
+                    </div>
+                    <div class="ai-mask">
+                        <div class="ai-tick"></div>
+                        <div class="ai-tick ai-tick-l"></div>
+                        <div class="ai-tick ai-tick-r"></div>
+                    </div>
+                    <div class="ai-plane">
+                        <div class="ai-wing-left"></div>
+                        <div class="ai-dot"></div>
+                        <div class="ai-wing-right"></div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div id="chart-container">
+        <div id="chart-container" style="display:none;">
             <canvas id="sensorChart"></canvas>
         </div>
 
-        <div class="layer-control">
-            <h3>Map Layers</h3>
-            <div class="layer-grid">
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-admin" checked>
-                    <label for="layer-admin">Batas Admin</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-buildings">
-                    <label for="layer-buildings">Bangunan</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-roads">
-                    <label for="layer-roads">Jalan</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-contour">
-                    <label for="layer-contour">Kontur</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-soil">
-                    <label for="layer-soil">Tanah</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-water">
-                    <label for="layer-water">Air</label>
-                </div>
-                <div class="layer-item">
-                    <input type="checkbox" id="layer-rivers">
-                    <label for="layer-rivers">Sungai</label>
-                </div>
-            </div>
-        </div>
+
     </div>
 
     <script>
+        // Disclaimer Logic
+        function checkDisclaimer() {
+            if (!localStorage.getItem('disclaimerAccepted')) {
+                document.getElementById('disclaimer-modal').style.display = 'flex';
+            } else {
+                document.getElementById('disclaimer-modal').style.display = 'none';
+            }
+        }
+
+        function acceptDisclaimer() {
+            localStorage.setItem('disclaimerAccepted', 'true');
+            document.getElementById('disclaimer-modal').style.display = 'none';
+        }
+
+        function cctvPanelStop() {
+            const view = document.getElementById('cctv-view');
+            if (!view) return;
+            const video = view.querySelector('video');
+            if (video) {
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+            }
+            const img = view.querySelector('img');
+            if (img) img.src = '';
+            view.innerHTML = `<div style="color:#aaa; font-size:0.85rem; font-style:italic;">Klik Start untuk memulai.</div>`;
+        }
+
+        function cctvPanelStart() {
+            const urlEl = document.getElementById('cctv-url');
+            const typeEl = document.getElementById('cctv-type');
+            const view = document.getElementById('cctv-view');
+            if (!urlEl || !typeEl || !view) return;
+
+            let url = String(urlEl.value || '').trim();
+            const type = String(typeEl.value || 'mjpeg');
+            if (!url) return;
+            if (typeof withBase === 'function' && url.startsWith('/')) url = withBase(url.slice(1));
+
+            cctvPanelStop();
+
+            if (type === 'mjpeg') {
+                const img = document.createElement('img');
+                img.alt = 'CCTV';
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.objectFit = 'contain';
+                img.decoding = 'async';
+                img.loading = 'eager';
+                img.src = url;
+                view.innerHTML = '';
+                view.appendChild(img);
+                return;
+            }
+
+            const video = document.createElement('video');
+            video.style.width = '100%';
+            video.style.height = '100%';
+            video.style.objectFit = 'contain';
+            video.controls = true;
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.src = url;
+            view.innerHTML = '';
+            view.appendChild(video);
+        }
+
+        document.addEventListener('click', function(e) {
+            const t = e.target;
+            if (!t || !t.closest) return;
+            if (t.closest('#cctv-start')) cctvPanelStart();
+            if (t.closest('#cctv-stop')) cctvPanelStop();
+        });
+
+        // CCTV Functions
+        let cctvInterval = null;
+
+        function openCCTV(url, name, deviceId) {
+            const modal = document.getElementById('cctv-modal');
+            const img = document.getElementById('cctv-feed');
+            const title = document.getElementById('cctv-title');
+            const errorMsg = document.getElementById('cctv-error');
+            const loader = document.getElementById('cctv-loader');
+            
+            // Reset state
+            img.style.display = 'block';
+            errorMsg.style.display = 'none';
+            loader.style.display = 'block';
+            
+            // Clear any existing interval
+            if (cctvInterval) clearInterval(cctvInterval);
+
+            // Handle PUSH mode or Direct Stream
+            if (url === 'PUSH' || url === 'push') {
+                title.innerHTML = `<i class="fa-solid fa-camera"></i> ${name} (Snapshot)`;
+                
+                // Function to refresh image
+                const refreshImage = () => {
+                    const timestamp = new Date().getTime();
+                    // Try to load image
+                    const tempImg = new Image();
+                    tempImg.onload = () => {
+                        img.src = withBase(`data/camera/${deviceId}.jpg?t=${timestamp}`);
+                        loader.style.display = 'none';
+                        errorMsg.style.display = 'none';
+                    };
+                    tempImg.onerror = () => {
+                        // Only show error if it's the first load or persistent failure logic could be added
+                        // For now, keep showing loader or last image
+                         if (img.src === '') {
+                             img.style.display = 'none';
+                             errorMsg.style.display = 'block';
+                             loader.style.display = 'none';
+                         }
+                    };
+                    tempImg.src = withBase(`data/camera/${deviceId}.jpg?t=${timestamp}`);
+                };
+
+                refreshImage(); // Initial load
+                cctvInterval = setInterval(refreshImage, 5000); // Refresh every 5 seconds
+
+            } else {
+                // Direct Stream (MJPEG)
+                img.src = url;
+                title.innerHTML = `<i class="fa-solid fa-video"></i> ${name}`;
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeCCTV() {
+            const modal = document.getElementById('cctv-modal');
+            const img = document.getElementById('cctv-feed');
+            img.src = ''; // Stop stream to save bandwidth
+            if (cctvInterval) clearInterval(cctvInterval);
+            modal.style.display = 'none';
+        }
+
+        document.getElementById('agree-check').addEventListener('change', function(e) {
+            const btn = document.getElementById('btn-enter');
+            if (e.target.checked) {
+                btn.disabled = false;
+                btn.style.background = '#00FFFF';
+                btn.style.color = '#000';
+                btn.style.cursor = 'pointer';
+                btn.style.boxShadow = '0 0 15px rgba(0,255,255,0.5)';
+            } else {
+                btn.disabled = true;
+                btn.style.background = '#333';
+                btn.style.color = '#777';
+                btn.style.cursor = 'not-allowed';
+                btn.style.boxShadow = 'none';
+            }
+        });
+
+        // Run check on load
+        checkDisclaimer();
+
+        // LoRa Simulation State
+        let loraMode = null; // 'gateway', 'node', 'connect'
+        let loraMarkers = [];
+        let loraLines = [];
+        let selectedMarker = null;
+
+        function toggleLoraPanel() {
+            const panel = document.getElementById('lora-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function setLoraMode(mode) {
+            loraMode = mode;
+            document.getElementById('lora-status').textContent = `Mode: ${mode.toUpperCase()} - Click on map`;
+            selectedMarker = null; // Reset selection
+            
+            // Reset button styles
+            ['btn-add-gw', 'btn-add-node', 'btn-connect'].forEach(id => {
+                document.getElementById(id).style.background = 'rgba(255, 255, 255, 0.1)';
+            });
+            
+            // Highlight active button
+            if (mode === 'gateway') document.getElementById('btn-add-gw').style.background = '#00AAAA';
+            if (mode === 'node') document.getElementById('btn-add-node').style.background = '#00AAAA';
+            if (mode === 'connect') document.getElementById('btn-connect').style.background = '#00AAAA';
+        }
+
+        function clearLoraDemo() {
+            loraMarkers.forEach(m => map.removeLayer(m));
+            loraLines.forEach(l => map.removeLayer(l));
+            loraMarkers = [];
+            loraLines = [];
+            loraMode = null;
+            document.getElementById('lora-status').textContent = 'Demo Cleared';
+        }
+
         // Map Setup
-        const map = L.map('map').setView([-7.40, 109.70], 12); // Zoomed out slightly to see more
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 20
-        }).addTo(map);
+        const map = L.map('map', {
+            zoomControl: true // Enable default zoom control (we'll style it)
+        }).setView([-7.40, 109.70], 12); 
+        map.attributionControl.setPrefix('<a href="https://orion.clasnet.co.id" target="_blank" rel="noopener">ORION</a> | <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+        map.createPane('inariskPane');
+        map.getPane('inariskPane').style.zIndex = '450';
+        map.getPane('inariskPane').style.filter = 'saturate(1.35) contrast(1.25)';
+        map.createPane('sipastiPane');
+        map.getPane('sipastiPane').style.zIndex = '660';
+
+        const dashboardOverlay = document.querySelector('.overlay');
+        if (dashboardOverlay) {
+            L.DomEvent.disableClickPropagation(dashboardOverlay);
+            L.DomEvent.disableScrollPropagation(dashboardOverlay);
+        }
+        
+        // Remove default zoom control to reposition or restyle if needed, 
+        // but since user asked for it, default is fine with CSS overrides above.
+        // Actually, let's move it to top-left to avoid overlap with overlay if needed, 
+        // but bottom-right is standard.
+        map.zoomControl.setPosition('topleft');
+
+        function getControlIconSvg(kind) {
+            if (kind === 'basemap') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 2c2.76 0 5 2.24 5 5 0 2.88-2.6 6.96-5 9.91C9.6 15.96 7 11.88 7 9c0-2.76 2.24-5 5-5z"/><path fill="currentColor" d="M12 6.5c-1.38 0-2.5 1.12-2.5 2.5S10.62 11.5 12 11.5s2.5-1.12 2.5-2.5S13.38 6.5 12 6.5z"/></svg>';
+            }
+            if (kind === 'satellite') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 18.21C9.6 17.26 7 13.18 7 10a5 5 0 0 1 10 0c0 3.18-2.6 7.26-5 10.21z"/><path fill="currentColor" d="M11 6h2v4h-2z"/><path fill="currentColor" d="M8.5 10.5l1.4-1.4L12 11.2l2.1-2.1 1.4 1.4L12 14z"/></svg>';
+            }
+            if (kind === 'overlays') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2 1 7l11 5 9-4.09V17h2V7L12 2zm0 7.75L5.06 7 12 3.84 18.94 7 12 9.75z"/><path fill="currentColor" d="M1 17l11 5 11-5v-2l-11 5-11-5v2z"/><path fill="currentColor" d="M1 12l11 5 11-5v-2l-11 5-11-5v2z"/></svg>';
+            }
+            if (kind === 'inarisk') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>';
+            }
+            if (kind === 'hidromet') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 19c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1zm5 0c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1zm5 0c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1z"/><path fill="currentColor" d="M19 16H6.5A4.5 4.5 0 0 1 6 7a5.99 5.99 0 0 1 11.5 1.5A3.5 3.5 0 0 1 19 16z"/></svg>';
+            }
+            if (kind === 'global') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2zm7.93 9h-3.02a15.55 15.55 0 0 0-1.42-6.09A8.03 8.03 0 0 1 19.93 11zM12 4c.9 1.18 1.64 3.4 1.97 7H10.03c.33-3.6 1.07-5.82 1.97-7zM4.07 13h3.02c.16 2.24.66 4.35 1.42 6.09A8.03 8.03 0 0 1 4.07 13zm3.02-2H4.07a8.03 8.03 0 0 1 4.44-6.09A15.55 15.55 0 0 0 7.09 11zm2.94 2h3.94c-.33 3.6-1.07 5.82-1.97 7-.9-1.18-1.64-3.4-1.97-7zm6.88 0h3.02a8.03 8.03 0 0 1-4.44 6.09c.76-1.74 1.26-3.85 1.42-6.09z"/></svg>';
+            }
+            if (kind === 'cctv') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M17 10.5V7c0-1.1-.9-2-2-2H5C3.9 5 3 5.9 3 7v10c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2v-3.5l4 4v-11l-4 4z"/></svg>';
+            }
+            if (kind === 'legend') {
+                return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 6h16v2H4V6zm0 5h10v2H4v-2zm0 5h16v2H4v-2zm12-5h4v2h-4v-2z"/></svg>';
+            }
+            return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2 1 7l11 5 9-4.09V17h2V7L12 2zm0 7.75L5.06 7 12 3.84 18.94 7 12 9.75z"/><path fill="currentColor" d="M1 17l11 5 11-5v-2l-11 5-11-5v2z"/><path fill="currentColor" d="M1 12l11 5 11-5v-2l-11 5-11-5v2z"/></svg>';
+        }
+
+        const MapBasemapControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function() {
+                const container = L.DomUtil.create('div', 'leaflet-control map-layer-control');
+                const toggle = L.DomUtil.create('a', 'map-layer-control-toggle', container);
+                toggle.href = '#';
+                toggle.setAttribute('aria-label', 'Basemap');
+                toggle.innerHTML = getControlIconSvg('basemap');
+
+                const panel = L.DomUtil.create('div', 'map-layer-control-panel', container);
+                const template = document.getElementById('basemap-control-template');
+                if (template) {
+                    template.style.display = 'block';
+                    panel.appendChild(template);
+                }
+
+                L.DomEvent.on(toggle, 'click', function(e) {
+                    L.DomEvent.preventDefault(e);
+                    panel.classList.toggle('is-open');
+                });
+
+                L.DomEvent.disableClickPropagation(container);
+                L.DomEvent.disableScrollPropagation(container);
+
+                return container;
+            }
+        });
+
+        function createTemplateControl(iconKind, ariaLabel, templateId) {
+            return L.Control.extend({
+                options: { position: 'topleft' },
+                onAdd: function() {
+                    const container = L.DomUtil.create('div', 'leaflet-control map-layer-control');
+                    const toggle = L.DomUtil.create('a', 'map-layer-control-toggle', container);
+                    toggle.href = '#';
+                    toggle.setAttribute('aria-label', ariaLabel);
+                    toggle.innerHTML = getControlIconSvg(iconKind);
+
+                    const panel = L.DomUtil.create('div', 'map-layer-control-panel', container);
+                    const template = document.getElementById(templateId);
+                    if (template) {
+                        template.style.display = 'block';
+                        panel.appendChild(template);
+                    }
+
+                    L.DomEvent.on(toggle, 'click', function(e) {
+                        L.DomEvent.preventDefault(e);
+                        panel.classList.toggle('is-open');
+                    });
+
+                    L.DomEvent.disableClickPropagation(container);
+                    L.DomEvent.disableScrollPropagation(container);
+
+                    return container;
+                }
+            });
+        }
+
+        const MapOverlayStandardControl = createTemplateControl('overlays', 'Overlay Standar', 'overlay-standard-template');
+        const MapInaRiskControl = createTemplateControl('inarisk', 'InaRISK', 'overlay-inarisk-template');
+        const MapHydrometControl = createTemplateControl('hidromet', 'Hidromet', 'overlay-hidromet-template');
+        const MapGlobalControl = createTemplateControl('global', 'Global', 'overlay-global-template');
+        const MapCctvControl = createTemplateControl('cctv', 'CCTV', 'cctv-control-template');
+
+        const MapLegendControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function() {
+                const container = L.DomUtil.create('div', 'leaflet-control map-layer-control');
+                const toggle = L.DomUtil.create('a', 'map-layer-control-toggle', container);
+                toggle.href = '#';
+                toggle.setAttribute('aria-label', 'Legenda');
+                toggle.innerHTML = getControlIconSvg('legend');
+
+                const panel = L.DomUtil.create('div', 'map-layer-control-panel', container);
+                const template = document.getElementById('legend-control-template');
+                if (template) {
+                    template.style.display = 'block';
+                    panel.appendChild(template);
+                }
+
+                L.DomEvent.on(toggle, 'click', function(e) {
+                    L.DomEvent.preventDefault(e);
+                    panel.classList.toggle('is-open');
+                });
+
+                L.DomEvent.disableClickPropagation(container);
+                L.DomEvent.disableScrollPropagation(container);
+
+                return container;
+            }
+        });
+
+        map.addControl(new MapBasemapControl());
+        const MapSatelliteControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function() {
+                const container = L.DomUtil.create('div', 'leaflet-control map-layer-control');
+                const toggle = L.DomUtil.create('a', 'map-layer-control-toggle', container);
+                toggle.href = '#';
+                toggle.setAttribute('aria-label', 'Satelit View');
+                toggle.innerHTML = getControlIconSvg('satellite');
+
+                const panel = L.DomUtil.create('div', 'map-layer-control-panel', container);
+                const template = document.getElementById('satellite-control-template');
+                if (template) {
+                    template.style.display = 'block';
+                    panel.appendChild(template);
+                }
+
+                L.DomEvent.on(toggle, 'click', function(e) {
+                    L.DomEvent.preventDefault(e);
+                    panel.classList.toggle('is-open');
+                });
+
+                L.DomEvent.disableClickPropagation(container);
+                L.DomEvent.disableScrollPropagation(container);
+
+                return container;
+            }
+        });
+
+        map.addControl(new MapSatelliteControl());
+        map.addControl(new MapOverlayStandardControl());
+        map.addControl(new MapInaRiskControl());
+        map.addControl(new MapHydrometControl());
+        map.addControl(new MapGlobalControl());
+        map.addControl(new MapCctvControl());
+        map.addControl(new MapLegendControl());
+
+        // Basemaps
+        const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
+        const basemaps = {
+            'dark': L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: `${osmAttribution} &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>`,
+                subdomains: 'abcd',
+                maxZoom: 20,
+                zIndex: 10
+            }),
+            'satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+                zIndex: 10
+            }),
+            'hybrid': L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps',
+                zIndex: 10
+            }),
+            'osm': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: osmAttribution,
+                maxZoom: 19,
+                zIndex: 10
+            })
+        };
+
+        // Add default basemap
+        basemaps['dark'].addTo(map);
+
+        function switchBasemap(type) {
+            // Remove all basemaps
+            Object.values(basemaps).forEach(layer => map.removeLayer(layer));
+            // Add selected
+            if (basemaps[type]) basemaps[type].addTo(map);
+        }
+
+        const APP_BASE = (() => {
+            const p = window.location.pathname || '/';
+            if (p.endsWith('/')) return p;
+            const i = p.lastIndexOf('/');
+            return i >= 0 ? p.slice(0, i + 1) : '/';
+        })();
+
+        function withBase(path) {
+            const s = String(path || '');
+            if (s.startsWith('http://') || s.startsWith('https://')) return s;
+            return APP_BASE + s.replace(/^\/+/, '');
+        }
 
         // --- Layer Management ---
         const layers = {};
 
+        const ArcGISImageServerTileLayer = L.TileLayer.extend({
+            initialize: function(serviceUrl, options) {
+                this._serviceUrl = String(serviceUrl || '').replace(/\/$/, '');
+                L.setOptions(this, options);
+            },
+            setServiceUrl: function(serviceUrl) {
+                this._serviceUrl = String(serviceUrl || '').replace(/\/$/, '');
+                this.redraw();
+                return this;
+            },
+            getTileUrl: function(coords) {
+                const bounds = this._tileCoordsToBounds(coords);
+                const nwLL = bounds.getNorthWest();
+                const seLL = bounds.getSouthEast();
+                const sr = Number(this.options.sr || 3857);
+
+                let xmin, ymin, xmax, ymax;
+                if (sr === 3395) {
+                    const a = 6378137.0;
+                    const e = 0.08181919084262149;
+
+                    const toRad = v => (v * Math.PI) / 180.0;
+                    const x3395 = lon => a * toRad(lon);
+                    const y3395 = lat => {
+                        const phi = toRad(lat);
+                        const sinphi = Math.sin(phi);
+                        const con = e * sinphi;
+                        const ts = Math.tan(Math.PI / 4 + phi / 2) * Math.pow((1 - con) / (1 + con), e / 2);
+                        return a * Math.log(ts);
+                    };
+
+                    xmin = x3395(nwLL.lng);
+                    xmax = x3395(seLL.lng);
+                    ymin = y3395(seLL.lat);
+                    ymax = y3395(nwLL.lat);
+                } else {
+                    const map = this._map;
+                    const crs = map && map.options && map.options.crs ? map.options.crs : L.CRS.EPSG3857;
+                    const nw = crs.project(nwLL);
+                    const se = crs.project(seLL);
+                    xmin = nw.x;
+                    xmax = se.x;
+                    ymin = se.y;
+                    ymax = nw.y;
+                }
+
+                const bbox = [xmin, ymin, xmax, ymax].join(',');
+                const tileSize = this.getTileSize();
+                const p = new URLSearchParams();
+                p.set('bbox', bbox);
+                p.set('bboxSR', String(sr));
+                p.set('imageSR', String(sr));
+                p.set('size', `${tileSize.x},${tileSize.y}`);
+                p.set('format', 'png32');
+                p.set('transparent', 'true');
+                p.set('f', 'image');
+                const sep = this._serviceUrl.includes('?') ? '&' : '?';
+                return `${this._serviceUrl}${sep}${p.toString()}`;
+            }
+        });
+
+        function arcgisImageServer(serviceUrl, options) {
+            return new ArcGISImageServerTileLayer(serviceUrl, options);
+        }
+
+        const proxy = {
+            gibsWmsUrl: withBase('gibs/wms'),
+            inariskImageUrl: withBase('inarisk/image'),
+            sipastiApiUrl: withBase('sipasti/api')
+        };
+
+        async function probeOK(url, timeoutMs = 5000) {
+            const controller = new AbortController();
+            const t = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
+                return res && res.ok;
+            } catch (e) {
+                return false;
+            } finally {
+                clearTimeout(t);
+            }
+        }
+
+        function configureProxyFallback() {
+            const candidate = {
+                gibsWmsUrl: withBase('api/v1/gibs/wms'),
+                inariskImageUrl: withBase('api/v1/inarisk/image'),
+                sipastiApiUrl: withBase('api/v1/sipasti/api')
+            };
+
+            Promise.all([
+                probeOK(`${candidate.gibsWmsUrl}?service=WMS&request=GetCapabilities`),
+                probeOK(`${candidate.inariskImageUrl}?layer=hazard&bbox=0,0,1,1&bboxSR=3395&imageSR=3395&size=1,1&format=png32&transparent=true&f=image`),
+                probeOK(`${candidate.sipastiApiUrl}?kind=gnss_all`)
+            ]).then(([gibsOk, inariskOk, sipastiOk]) => {
+                if (gibsOk) proxy.gibsWmsUrl = candidate.gibsWmsUrl;
+                if (inariskOk) proxy.inariskImageUrl = candidate.inariskImageUrl;
+                if (sipastiOk) proxy.sipastiApiUrl = candidate.sipastiApiUrl;
+
+                try {
+                    if (layers.satTrueColor && layers.satTrueColor.setUrl) layers.satTrueColor.setUrl(proxy.gibsWmsUrl);
+                    if (layers.satHotspot && layers.satHotspot.setUrl) layers.satHotspot.setUrl(proxy.gibsWmsUrl);
+                    if (layers.satCloud && layers.satCloud.setUrl) layers.satCloud.setUrl(proxy.gibsWmsUrl);
+                    if (layers.rainIMERG && layers.rainIMERG.setUrl) layers.rainIMERG.setUrl(proxy.gibsWmsUrl);
+                    if (layers.inariskHazardLandslide && layers.inariskHazardLandslide.setServiceUrl) layers.inariskHazardLandslide.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard');
+                    if (layers.inariskRiskLandslide && layers.inariskRiskLandslide.setServiceUrl) layers.inariskRiskLandslide.setServiceUrl(proxy.inariskImageUrl + '?layer=risk');
+                    if (layers.inariskHazardFlood && layers.inariskHazardFlood.setServiceUrl) layers.inariskHazardFlood.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_flood');
+                    if (layers.inariskRiskFlood && layers.inariskRiskFlood.setServiceUrl) layers.inariskRiskFlood.setServiceUrl(proxy.inariskImageUrl + '?layer=risk_flood');
+                    if (layers.inariskHazardFlashFlood && layers.inariskHazardFlashFlood.setServiceUrl) layers.inariskHazardFlashFlood.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_flashflood');
+                    if (layers.inariskHazardEarthquake && layers.inariskHazardEarthquake.setServiceUrl) layers.inariskHazardEarthquake.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_earthquake');
+                    if (layers.inariskHazardExtremeWeather && layers.inariskHazardExtremeWeather.setServiceUrl) layers.inariskHazardExtremeWeather.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_extreme_weather');
+                    if (layers.inariskHazardDrought && layers.inariskHazardDrought.setServiceUrl) layers.inariskHazardDrought.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_drought');
+                    if (layers.inariskHazardWildfire && layers.inariskHazardWildfire.setServiceUrl) layers.inariskHazardWildfire.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_wildfire');
+                    if (layers.inariskHazardTsunami && layers.inariskHazardTsunami.setServiceUrl) layers.inariskHazardTsunami.setServiceUrl(proxy.inariskImageUrl + '?layer=hazard_tsunami');
+                    if (layers.inariskMultiHazard && layers.inariskMultiHazard.setServiceUrl) layers.inariskMultiHazard.setServiceUrl(proxy.inariskImageUrl + '?layer=multi_hazard');
+                    if (layers.inariskCapacity && layers.inariskCapacity.setServiceUrl) layers.inariskCapacity.setServiceUrl(proxy.inariskImageUrl + '?layer=capacity');
+                } catch (e) {}
+            }).catch(() => {});
+        }
+
+        const gibsWmsUrl = proxy.gibsWmsUrl;
+        const gibsAttribution = 'NASA GIBS';
+        const gibsTime = 'default';
+        const gibsYesterday = (() => {
+            const d = new Date();
+            d.setUTCDate(d.getUTCDate() - 1);
+            return d.toISOString().slice(0, 10);
+        })();
+
+        layers.satTrueColor = L.tileLayer.wms(gibsWmsUrl, {
+            layers: 'VIIRS_SNPP_CorrectedReflectance_TrueColor',
+            format: 'image/jpeg',
+            transparent: false,
+            time: gibsTime,
+            opacity: 0.85,
+            zIndex: 60,
+            attribution: gibsAttribution
+        });
+
+        layers.satHotspot = L.tileLayer.wms(gibsWmsUrl, {
+            layers: 'VIIRS_SNPP_Thermal_Anomalies_375m_All',
+            format: 'image/png',
+            transparent: true,
+            time: gibsTime,
+            opacity: 0.9,
+            zIndex: 70,
+            attribution: gibsAttribution
+        });
+
+        layers.satCloud = L.tileLayer.wms(gibsWmsUrl, {
+            layers: 'MODIS_Aqua_Cloud_Top_Temp_Day',
+            format: 'image/png',
+            transparent: true,
+            time: gibsTime,
+            opacity: 0.55,
+            zIndex: 65,
+            attribution: gibsAttribution
+        });
+
+        layers.rainIMERG = L.tileLayer.wms(gibsWmsUrl, {
+            layers: 'IMERG_Precipitation_Rate',
+            format: 'image/png',
+            transparent: true,
+            time: gibsTime,
+            opacity: 0.65,
+            zIndex: 66,
+            attribution: gibsAttribution
+        });
+
+        layers.sipastiWaterLevel = L.featureGroup();
+        layers.sipastiGNSS = L.featureGroup();
+        layers.sipastiWaterQuality = L.featureGroup();
+
+        const sipastiLoaded = {
+            water_level_all: false,
+            gnss_all: false,
+            water_quality_all: false
+        };
+
+        function safeText(v) {
+            const s = v === null || v === undefined ? '' : String(v);
+            return s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+
+        function sipastiStatusColor(status) {
+            const s = String(status || '').toUpperCase();
+            if (s === 'ONLINE') return '#22c55e';
+            return '#6b7280';
+        }
+
+        function sipastiAddStationsToGroup(group, stations, kind) {
+            const list = Array.isArray(stations) ? stations : [];
+            for (const st of list) {
+                const lat = Number(st.sensor__coordinat_lat);
+                const lon = Number(st.sensor__coordinat_long);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+
+                let color = '#6b7280';
+                if (kind === 'water_level_all') color = sipastiStatusColor(st.status_online);
+                if (kind === 'gnss_all') color = sipastiStatusColor(st.status_online);
+                if (kind === 'water_quality_all') color = sipastiStatusColor(st.status_online);
+
+                let fillColor = color;
+                if (kind === 'gnss_all') fillColor = color === '#6b7280' ? '#6b7280' : '#f59e0b';
+                if (kind === 'water_quality_all') fillColor = color === '#6b7280' ? '#6b7280' : '#a855f7';
+
+                const marker = L.circleMarker([lat, lon], {
+                    pane: 'sipastiPane',
+                    radius: 6,
+                    color: '#111827',
+                    weight: 1,
+                    fillColor,
+                    fillOpacity: 0.85
+                });
+
+                const name = safeText(st.sensor__name || st.sensor__device_code || 'SIPASTI');
+                const code = safeText(st.sensor__device_code || '-');
+                const status = safeText(st.status_online || '-');
+
+                let body = '';
+                if (kind === 'water_level_all') {
+                    body = `TMA: ${safeText(st.value)} m<br>Threshold: ${safeText(st.threshold_min)} - ${safeText(st.threshold_max)}`;
+                } else if (kind === 'gnss_all') {
+                    body = `DH: ${safeText(st.dh)} m<br>DV: ${safeText(st.dv)} m<br>Ketinggian: ${safeText(st.ketinggian)} m`;
+                } else if (kind === 'water_quality_all') {
+                    body = `pH: ${safeText(st.ph)}<br>TDS: ${safeText(st.tds)}<br>DHL: ${safeText(st.dhl)}<br>Suhu: ${safeText(st.suhu)}°C`;
+                }
+
+                marker.bindPopup(
+                    `<b>${name}</b><br>ID: ${code}<br>Status: ${status}<br>${body}`,
+                    { maxWidth: 320 }
+                );
+                group.addLayer(marker);
+            }
+        }
+
+        function ensureSipastiLoaded(kind, group) {
+            if (sipastiLoaded[kind]) return Promise.resolve();
+            return fetch(`${proxy.sipastiApiUrl}?kind=${encodeURIComponent(kind)}`)
+                .then(r => r.json())
+                .then(payload => {
+                    sipastiAddStationsToGroup(group, payload && payload.stations, kind);
+                    sipastiLoaded[kind] = true;
+                })
+                .catch(err => console.error('SIPASTI Error:', err));
+        }
+
+        function inariskServiceUrl(key) {
+            const k = String(key || '').toLowerCase();
+            return `${proxy.inariskImageUrl}?layer=${encodeURIComponent(k)}`;
+        }
+
+        layers.inariskHazardLandslide = arcgisImageServer(inariskServiceUrl('hazard'), {
+            opacity: 0.75,
+            pane: 'inariskPane',
+            zIndex: 55,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskRiskLandslide = arcgisImageServer(inariskServiceUrl('risk'), {
+            opacity: 0.75,
+            pane: 'inariskPane',
+            zIndex: 56,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardFlood = arcgisImageServer(inariskServiceUrl('hazard_flood'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskRiskFlood = arcgisImageServer(inariskServiceUrl('risk_flood'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardFlashFlood = arcgisImageServer(inariskServiceUrl('hazard_flashflood'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardEarthquake = arcgisImageServer(inariskServiceUrl('hazard_earthquake'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardExtremeWeather = arcgisImageServer(inariskServiceUrl('hazard_extreme_weather'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardDrought = arcgisImageServer(inariskServiceUrl('hazard_drought'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardWildfire = arcgisImageServer(inariskServiceUrl('hazard_wildfire'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskHazardTsunami = arcgisImageServer(inariskServiceUrl('hazard_tsunami'), {
+            opacity: 0.65,
+            pane: 'inariskPane',
+            zIndex: 54,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskMultiHazard = arcgisImageServer(inariskServiceUrl('multi_hazard'), {
+            opacity: 0.55,
+            pane: 'inariskPane',
+            zIndex: 53,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.inariskCapacity = arcgisImageServer(inariskServiceUrl('capacity'), {
+            opacity: 0.45,
+            pane: 'inariskPane',
+            zIndex: 52,
+            tileSize: 256,
+            sr: 3395
+        });
+
+        layers.whymapGroundwater = L.tileLayer.wms('https://services.bgr.de/wms/grundwasser/whymap_gwr/', {
+            layers: '0',
+            format: 'image/png',
+            transparent: true,
+            version: '1.3.0',
+            opacity: 0.6,
+            zIndex: 50,
+            attribution: 'BGR/WHYMAP'
+        });
+
+        const legendConfig = {
+            'layer-inarisk-hazard': { title: 'InaRISK Bahaya Longsor', type: 'inarisk', key: 'hazard' },
+            'layer-inarisk-risk': { title: 'InaRISK Risiko Longsor', type: 'inarisk', key: 'risk' },
+            'layer-inarisk-hazard-flood': { title: 'InaRISK Bahaya Banjir', type: 'inarisk', key: 'hazard_flood' },
+            'layer-inarisk-risk-flood': { title: 'InaRISK Risiko Banjir', type: 'inarisk', key: 'risk_flood' },
+            'layer-inarisk-hazard-flashflood': { title: 'InaRISK Bahaya Banjir Bandang', type: 'inarisk', key: 'hazard_flashflood' },
+            'layer-inarisk-hazard-earthquake': { title: 'InaRISK Bahaya Gempa Bumi', type: 'inarisk', key: 'hazard_earthquake' },
+            'layer-inarisk-hazard-extreme-weather': { title: 'InaRISK Bahaya Cuaca Ekstrim', type: 'inarisk', key: 'hazard_extreme_weather' },
+            'layer-inarisk-hazard-drought': { title: 'InaRISK Bahaya Kekeringan', type: 'inarisk', key: 'hazard_drought' },
+            'layer-inarisk-hazard-wildfire': { title: 'InaRISK Bahaya Karhutla', type: 'inarisk', key: 'hazard_wildfire' },
+            'layer-inarisk-hazard-tsunami': { title: 'InaRISK Bahaya Tsunami', type: 'inarisk', key: 'hazard_tsunami' },
+            'layer-inarisk-multi-hazard': { title: 'InaRISK Indeks Multi Bahaya', type: 'inarisk', key: 'multi_hazard' },
+            'layer-inarisk-capacity': { title: 'InaRISK Indeks Kapasitas', type: 'inarisk', key: 'capacity' },
+            'layer-imerg-rain': {
+                title: 'Curah Hujan (GPM IMERG)',
+                type: 'gradient',
+                minLabel: 'Rendah',
+                maxLabel: 'Tinggi',
+                gradient: 'linear-gradient(90deg, #0ea5e9 0%, #22c55e 35%, #facc15 70%, #ef4444 100%)'
+            },
+            'layer-whymap-gwr': {
+                title: 'WHYMAP Groundwater (BGR)',
+                type: 'legendImage',
+                url: 'https://services.bgr.de/wms/grundwasser/whymap_gwr/?service=WMS&request=GetLegendGraphic&version=1.3.0&layer=0&format=image/png'
+            },
+            'layer-sipasti-waterlevel': {
+                title: 'SIPASTI Muka Air Tanah',
+                type: 'swatches',
+                items: [
+                    { color: '#22c55e', label: 'Online' },
+                    { color: '#6b7280', label: 'Offline/Unknown' }
+                ]
+            },
+            'layer-sipasti-gnss': {
+                title: 'SIPASTI GNSS Subsidence',
+                type: 'swatches',
+                items: [
+                    { color: '#f59e0b', label: 'Online' },
+                    { color: '#6b7280', label: 'Offline/Unknown' }
+                ]
+            },
+            'layer-sipasti-quality': {
+                title: 'SIPASTI Kualitas Air',
+                type: 'swatches',
+                items: [
+                    { color: '#a855f7', label: 'Online' },
+                    { color: '#6b7280', label: 'Offline/Unknown' }
+                ]
+            }
+        };
+
+        const legendActive = new Set();
+        const legendCache = new Map();
+        const legendLoading = new Set();
+
+        function renderLegendPanel() {
+            const box = document.getElementById('legend-content');
+            const empty = document.getElementById('legend-empty');
+            if (!box || !empty) return;
+
+            const activeIds = Array.from(legendActive.values());
+            if (activeIds.length === 0) {
+                empty.style.display = 'block';
+                box.innerHTML = '';
+                return;
+            }
+
+            empty.style.display = 'none';
+            box.innerHTML = activeIds.map(id => {
+                const cfg = legendConfig[id];
+                const cached = legendCache.get(id);
+                const title = safeText(cfg && cfg.title ? cfg.title : id);
+
+                if (cached && cached.html) {
+                    return `<div style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                        <div style="font-weight:600; color:#fff; font-size:0.85rem; margin-bottom:6px;">${title}</div>
+                        ${cached.html}
+                    </div>`;
+                }
+
+                const loading = legendLoading.has(id);
+                const note = loading ? 'Memuat legenda…' : 'Legenda belum tersedia.';
+                return `<div style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+                    <div style="font-weight:600; color:#fff; font-size:0.85rem; margin-bottom:6px;">${title}</div>
+                    <div style="color:#aaa; font-size:0.85rem; font-style:italic;">${note}</div>
+                </div>`;
+            }).join('');
+        }
+
+        function ensureLegendLoaded(id) {
+            const cfg = legendConfig[id];
+            if (!cfg) return;
+            if (legendCache.has(id)) return;
+            if (legendLoading.has(id)) return;
+
+            if (cfg.type === 'legendImage') {
+                legendCache.set(id, { html: `<img src="${cfg.url}" alt="${safeText(cfg.title)}" style="max-width:100%; height:auto; border-radius:8px; border:1px solid #333; background:#111;">` });
+                renderLegendPanel();
+                return;
+            }
+
+            if (cfg.type === 'gradient') {
+                const grad = safeText(cfg.gradient || 'linear-gradient(90deg, #0ea5e9 0%, #22c55e 50%, #ef4444 100%)');
+                const minLabel = safeText(cfg.minLabel || '');
+                const maxLabel = safeText(cfg.maxLabel || '');
+                legendCache.set(id, {
+                    html: `<div style="border:1px solid #333; background:#111; border-radius:8px; padding:10px;">
+                        <div style="height:12px; border-radius:6px; background:${grad};"></div>
+                        <div style="display:flex; justify-content:space-between; color:#ddd; font-size:0.8rem; margin-top:6px;">
+                            <span>${minLabel}</span><span>${maxLabel}</span>
+                        </div>
+                    </div>`
+                });
+                renderLegendPanel();
+                return;
+            }
+
+            if (cfg.type === 'swatches') {
+                const html = (cfg.items || []).map(it => {
+                    const color = safeText(it.color || '#6b7280');
+                    const label = safeText(it.label || '');
+                    return `<div style="display:flex; align-items:center; gap:10px; padding:4px 0;">
+                        <span style="width:14px; height:14px; border-radius:50%; background:${color}; border:1px solid #111827; display:inline-block;"></span>
+                        <span style="color:#ddd; font-size:0.85rem;">${label}</span>
+                    </div>`;
+                }).join('');
+                legendCache.set(id, { html });
+                renderLegendPanel();
+                return;
+            }
+
+            if (cfg.type !== 'inarisk') return;
+
+            legendCache.set(id, {
+                html: `<div style="border:1px solid #333; background:#111; border-radius:8px; padding:10px;">
+                    <div style="height:12px; border-radius:6px; background:linear-gradient(90deg, #22c55e 0%, #facc15 50%, #ef4444 100%);"></div>
+                    <div style="display:flex; justify-content:space-between; color:#ddd; font-size:0.8rem; margin-top:6px;">
+                        <span>Rendah</span><span>Tinggi</span>
+                    </div>
+                </div>`
+            });
+            renderLegendPanel();
+        }
+
+        function setLegendActive(id, active) {
+            if (!legendConfig[id]) return;
+            if (active) {
+                legendActive.add(id);
+                ensureLegendLoaded(id);
+            } else {
+                legendActive.delete(id);
+            }
+            renderLegendPanel();
+        }
+
         // Helper to toggle layers
         function toggleLayer(id, layer) {
             const checkbox = document.getElementById(id);
+            if (!checkbox) return; // Guard clause
+            
             checkbox.addEventListener('change', (e) => {
                 if (e.target.checked) {
                     // Show loading if layer is large (contour or buildings)
@@ -395,16 +1934,153 @@
                     } else {
                         layer.addTo(map);
                     }
+                    setLegendActive(id, true);
                 } else {
                     map.removeLayer(layer);
+                    setLegendActive(id, false);
                 }
             });
             // Initial state
-            if (checkbox.checked) layer.addTo(map);
+            if (checkbox.checked) {
+                layer.addTo(map);
+                setLegendActive(id, true);
+            }
+        }
+
+        function toggleLazyLayer(id, layer, ensureLoadedFn) {
+            const checkbox = document.getElementById(id);
+            if (!checkbox) return;
+
+            const add = () => {
+                Promise.resolve()
+                    .then(() => ensureLoadedFn())
+                    .then(() => {
+                        if (!checkbox.checked) return;
+                        layer.addTo(map);
+                        if (typeof layer.getBounds === 'function' && !layer._didFitBounds) {
+                            try {
+                                const bounds = layer.getBounds();
+                                if (bounds && typeof bounds.isValid === 'function' && bounds.isValid()) {
+                                    map.fitBounds(bounds.pad(0.15));
+                                    layer._didFitBounds = true;
+                                }
+                            } catch (e) {}
+                        }
+                    })
+                    .catch(() => {});
+            };
+
+            checkbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    add();
+                    setLegendActive(id, true);
+                    return;
+                }
+                map.removeLayer(layer);
+                setLegendActive(id, false);
+            });
+
+            if (checkbox.checked) {
+                add();
+                setLegendActive(id, true);
+            }
+        }
+
+        toggleLayer('layer-sat-truecolor', layers.satTrueColor);
+        toggleLayer('layer-sat-hotspot', layers.satHotspot);
+        toggleLayer('layer-sat-cloud', layers.satCloud);
+        toggleLayer('layer-imerg-rain', layers.rainIMERG);
+        toggleLazyLayer('layer-sipasti-waterlevel', layers.sipastiWaterLevel, () => ensureSipastiLoaded('water_level_all', layers.sipastiWaterLevel));
+        toggleLazyLayer('layer-sipasti-gnss', layers.sipastiGNSS, () => ensureSipastiLoaded('gnss_all', layers.sipastiGNSS));
+        toggleLazyLayer('layer-sipasti-quality', layers.sipastiWaterQuality, () => ensureSipastiLoaded('water_quality_all', layers.sipastiWaterQuality));
+        configureProxyFallback();
+
+        // Map Click Handler for LoRa (Moved down to ensure map variable is ready)
+        map.on('click', function(e) {
+            if (!loraMode) return;
+
+            if (loraMode === 'gateway') {
+                const icon = L.divIcon({
+                    className: 'custom-icon',
+                    html: `<div style="text-align:center;">
+                            <i class="fa-solid fa-broadcast-tower" style="font-size:32px; color:#00FF00; filter:drop-shadow(0 0 5px #000);"></i>
+                            <div style="background:#000; color:#00FF00; padding:2px 4px; border-radius:4px; font-size:10px; margin-top:4px;">GATEWAY</div>
+                           </div>`,
+                    iconSize: [40, 50],
+                    iconAnchor: [20, 25]
+                });
+                const marker = L.marker(e.latlng, {icon: icon}).addTo(map);
+                marker.isLora = true;
+                marker.loraType = 'gateway';
+                marker.on('click', onLoraMarkerClick);
+                loraMarkers.push(marker);
+            } else if (loraMode === 'node') {
+                const icon = L.divIcon({
+                    className: 'custom-icon',
+                    html: `<div style="text-align:center;">
+                            <i class="fa-solid fa-microchip" style="font-size:24px; color:#00FFFF; filter:drop-shadow(0 0 5px #000);"></i>
+                            <div style="background:#000; color:#00FFFF; padding:2px 4px; border-radius:4px; font-size:10px; margin-top:4px;">DEMO</div>
+                           </div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20]
+                });
+                const marker = L.marker(e.latlng, {icon: icon}).addTo(map);
+                marker.isLora = true;
+                marker.loraType = 'node';
+                marker.on('click', onLoraMarkerClick);
+                loraMarkers.push(marker);
+            }
+        });
+
+        function onLoraMarkerClick(e) {
+            if (loraMode !== 'connect') return;
+            
+            const clickedMarker = e.target;
+            
+            if (!selectedMarker) {
+                selectedMarker = clickedMarker;
+                document.getElementById('lora-status').textContent = 'Select target to connect...';
+                // Optional: Highlight selected marker
+            } else {
+                // Calculate Distance
+                const startLatLng = selectedMarker.getLatLng();
+                const endLatLng = clickedMarker.getLatLng();
+                const distanceMeters = startLatLng.distanceTo(endLatLng);
+                let distText = Math.round(distanceMeters) + ' m';
+                if (distanceMeters > 1000) {
+                    distText = (distanceMeters / 1000).toFixed(2) + ' km';
+                }
+
+                // Draw line
+                const line = L.polyline([startLatLng, endLatLng], {
+                    color: '#00FF00',
+                    weight: 2,
+                    dashArray: '5, 10',
+                    opacity: 0.7
+                }).addTo(map);
+                
+                // Add Distance Label (Tooltip on center of line)
+                const centerLat = (startLatLng.lat + endLatLng.lat) / 2;
+                const centerLng = (startLatLng.lng + endLatLng.lng) / 2;
+                
+                line.bindTooltip(distText, {
+                    permanent: true, 
+                    direction: 'center', 
+                    className: 'lora-tooltip'
+                }).openTooltip(L.latLng(centerLat, centerLng));
+
+                loraLines.push(line);
+                
+                selectedMarker = null;
+                document.getElementById('lora-status').textContent = 'Connected! Select next start point...';
+            }
+            
+            // Stop map propagation
+            L.DomEvent.stopPropagation(e);
         }
 
         // 1. Batas Administrasi (Existing)
-        fetch('/data/BATASADMINITRASI_AR.geojson')
+        fetch(withBase('data/BATASADMINITRASI_AR.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.admin = L.geoJSON(data, {
@@ -455,7 +2131,7 @@
             .catch(err => console.error('Admin GeoJSON Error:', err));
 
         // 2. Buildings
-        fetch('/data/optimized/buildings_banjarnegara.geojson')
+        fetch(withBase('data/optimized/buildings_banjarnegara.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.buildings = L.geoJSON(data, {
@@ -466,7 +2142,7 @@
             .catch(err => console.error('Buildings Error:', err));
 
         // 3. Roads (Jalan) - Styled by Type
-        fetch('/data/optimized/jalan.geojson')
+        fetch(withBase('data/optimized/jalan.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.roads = L.geoJSON(data, {
@@ -496,7 +2172,7 @@
                               '#FFEDA0';
         }
 
-        fetch('/data/optimized/kontur-banjarnegara.geojson')
+        fetch(withBase('data/optimized/kontur-banjarnegara.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.contour = L.geoJSON(data, {
@@ -526,7 +2202,7 @@
             return soilColors[type];
         }
 
-        fetch('/data/optimized/tanah-jateng.geojson')
+        fetch(withBase('data/optimized/tanah-jateng.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.soil = L.geoJSON(data, {
@@ -546,7 +2222,7 @@
             .catch(err => console.error('Soil Error:', err));
 
         // 6. Water (Air Permukaan)
-        fetch('/data/banjarnegara-air-permukaan.geojson')
+        fetch(withBase('data/banjarnegara-air-permukaan.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.water = L.geoJSON(data, {
@@ -557,7 +2233,7 @@
             .catch(err => console.error('Water Error:', err));
 
         // 7. Rivers (Sungai)
-        fetch('/data/sungai.geojson')
+        fetch(withBase('data/sungai.geojson'))
             .then(res => res.json())
             .then(data => {
                 layers.rivers = L.geoJSON(data, {
@@ -567,12 +2243,26 @@
             })
             .catch(err => console.error('Rivers Error:', err));
 
+        toggleLayer('layer-inarisk-hazard', layers.inariskHazardLandslide);
+        toggleLayer('layer-inarisk-risk', layers.inariskRiskLandslide);
+        toggleLayer('layer-inarisk-hazard-flood', layers.inariskHazardFlood);
+        toggleLayer('layer-inarisk-risk-flood', layers.inariskRiskFlood);
+        toggleLayer('layer-inarisk-hazard-flashflood', layers.inariskHazardFlashFlood);
+        toggleLayer('layer-inarisk-hazard-earthquake', layers.inariskHazardEarthquake);
+        toggleLayer('layer-inarisk-hazard-extreme-weather', layers.inariskHazardExtremeWeather);
+        toggleLayer('layer-inarisk-hazard-drought', layers.inariskHazardDrought);
+        toggleLayer('layer-inarisk-hazard-wildfire', layers.inariskHazardWildfire);
+        toggleLayer('layer-inarisk-hazard-tsunami', layers.inariskHazardTsunami);
+        toggleLayer('layer-inarisk-multi-hazard', layers.inariskMultiHazard);
+        toggleLayer('layer-inarisk-capacity', layers.inariskCapacity);
+        toggleLayer('layer-whymap-gwr', layers.whymapGroundwater);
+
         const markers = {};
         let devices = [];
         let selectedDevice = null;
         
         // Load Device List
-        fetch('/api/v1/devices')
+        fetch(withBase('api/v1/devices'))
             .then(res => res.json())
             .then(data => {
                 devices = data || [];
@@ -652,19 +2342,19 @@
         });
 
         function updateMap() {
-            fetch('/api/v1/latest')
+            fetch(withBase('api/v1/latest'))
                 .then(response => response.json())
                 .then(dataList => {
                     // dataList is now an array of latest telemetry for all devices
                     if (!Array.isArray(dataList)) dataList = [dataList];
 
                     dataList.forEach(data => {
-                        const { device_id, name, village, sensor_types, description, lat, lon, water_level, vibration, tilt, battery, timestamp } = data;
+                        const { device_id, name, village, camera_url, sensor_types, description, lat, lon, water_level, vibration, tilt, battery, timestamp } = data;
 
                         const devName = name || device_id;
 
                         // Check Offline Status (> 60 seconds)
-                        const lastSeen = new Date(timestamp).getTime();
+                        const lastSeen = timestamp ? new Date(timestamp).getTime() : 0;
                         const now = new Date().getTime();
                         const diffSeconds = (now - lastSeen) / 1000;
                         const isOffline = diffSeconds > 60;
@@ -707,26 +2397,58 @@
                         const vibIcon = 'fa-hill-rockslide';
                         const tiltIcon = 'fa-ruler-combined';
 
-                        if (water_level !== undefined && water_level > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${waterIcon}" style="width: 20px; text-align:center; color:#00FFFF;"></i> Water Level</td><td style="text-align:right; font-weight:bold;">${water_level}</td></tr>`;
-                        if (vibration !== undefined && vibration > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${vibIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Vibration</td><td style="text-align:right; font-weight:bold;">${vibration}</td></tr>`;
-                        if (tilt !== undefined && tilt > 0) valuesHtml += `<tr><td style="padding: 4px 0;"><i class="fa-solid ${tiltIcon}" style="width: 20px; text-align:center; color:#FFD700;"></i> Tilt</td><td style="text-align:right; font-weight:bold;">${tilt}°</td></tr>`;
+                        if (water_level !== undefined && water_level > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid ${waterIcon}" style="color:#00FFFF;"></i> Water Level</span><span class="popup-value">${water_level}</span></div>`;
+                        if (vibration !== undefined && vibration > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid ${vibIcon}" style="color:#FFD700;"></i> Vibration</span><span class="popup-value">${vibration}</span></div>`;
+                        if (tilt !== undefined && tilt !== 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid ${tiltIcon}" style="color:#FFD700;"></i> Tilt</span><span class="popup-value">${tilt}°</span></div>`;
+
+                        if (data.bmp_temp_c !== undefined && Number(data.bmp_temp_c) !== 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-temperature-half" style="color:#f87171;"></i> Suhu</span><span class="popup-value">${Number(data.bmp_temp_c).toFixed(1)}°C</span></div>`;
+                        if (data.bmp_pressure_hpa !== undefined && Number(data.bmp_pressure_hpa) !== 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-gauge" style="color:#60a5fa;"></i> Tekanan</span><span class="popup-value">${Number(data.bmp_pressure_hpa).toFixed(1)} hPa</span></div>`;
+                        if (data.bme_humidity_rh !== undefined && Number(data.bme_humidity_rh) !== 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-droplet" style="color:#22c55e;"></i> Kelembapan</span><span class="popup-value">${Number(data.bme_humidity_rh).toFixed(1)}%</span></div>`;
+                        if (data.bmp_alt_m !== undefined && Number(data.bmp_alt_m) !== 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-mountain" style="color:#a78bfa;"></i> Altitude</span><span class="popup-value">${Number(data.bmp_alt_m).toFixed(1)} m</span></div>`;
+
+                        if (data.gps_sats !== undefined && Number(data.gps_sats) > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-satellite" style="color:#00FFFF;"></i> GPS Sat</span><span class="popup-value">${data.gps_sats}</span></div>`;
+                        if (data.gps_hdop !== undefined && Number(data.gps_hdop) > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-signal" style="color:#00FFFF;"></i> GPS HDOP</span><span class="popup-value">${data.gps_hdop}</span></div>`;
+
+                        if (data.soil_moisture !== undefined && data.soil_moisture > 0) valuesHtml += `<div class="popup-row"><span class="popup-label"><i class="fa-solid fa-seedling" style="color:#00FF00;"></i> Soil</span><span class="popup-value" style="color:#00FF00;">${data.soil_moisture}%</span></div>`;
                         
+                        // CCTV Button Logic
+                        let cctvBtn = '';
+                        if (camera_url && camera_url.trim() !== '') {
+                            let btnText = 'LIHAT CCTV LIVE';
+                            let btnIcon = 'fa-video';
+                            if (camera_url === 'PUSH' || camera_url === 'push') {
+                                btnText = 'LIHAT FOTO TERKINI';
+                                btnIcon = 'fa-camera';
+                            }
+                            cctvBtn = `<button onclick="openCCTV('${camera_url}', '${devName}', '${device_id}')" class="popup-action" style="background:rgba(0, 255, 255, 0.1); color:#00FFFF; border:1px solid rgba(0, 255, 255, 0.3);"><i class="fa-solid ${btnIcon}"></i> ${btnText}</button>`;
+                        } else {
+                            cctvBtn = `<button disabled class="popup-action" style="background:rgba(255, 255, 255, 0.05); color:#555; border:1px solid #333; cursor:not-allowed;"><i class="fa-solid fa-video-slash"></i> CCTV OFF</button>`;
+                        }
+
                         const popupContent = `
-                            <div style="font-family: 'Inter', sans-serif; font-size: 13px; min-width: 220px; color: #333;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 2px solid ${statusColor}; padding-bottom: 8px;">
-                                    <h3 style="margin: 0; font-size: 14px; font-weight: 700; display:flex; align-items:center; gap:6px;">
-                                        <i class="fa-solid ${baseIcon}" style="color:${statusColor}"></i> ${devName}
-                                    </h3>
-                                    <span style="background: ${statusColor}; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">${statusText}</span>
+                            <div style="font-family: 'Inter', sans-serif;">
+                                <div class="popup-header">
+                                    <div class="popup-icon-box">
+                                        <i class="fa-solid ${baseIcon}" style="color:${statusColor}"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="popup-title">${devName}</h3>
+                                        <div class="popup-subtitle"><i class="fa-solid fa-location-dot"></i> ${village || '-'}</div>
+                                    </div>
+                                    <span class="status-badge" style="background: rgba(255,255,255,0.1); border: 1px solid ${statusColor}; color: ${statusColor};">${statusText}</span>
                                 </div>
-                                <table style="width: 100%; border-collapse: collapse;">
-                                    <tr><td style="color: #666; padding: 4px 0;"><i class="fa-solid fa-map-pin" style="width: 20px; text-align:center;"></i> Loc:</td><td style="text-align:right;"><b>${village || '-'}</b></td></tr>
-                                    <tr><td style="color: #666; padding: 4px 0;"><i class="fa-solid fa-tag" style="width: 20px; text-align:center;"></i> Type:</td><td style="text-align:right;">${sensor_types || 'General'}</td></tr>
-                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #eee; margin: 6px 0;"></td></tr>
+                                <div class="popup-body">
+                                    <div class="popup-row">
+                                        <span class="popup-label"><i class="fa-solid fa-tag"></i> Type</span>
+                                        <span class="popup-value" style="color:#ccc;">${sensor_types || 'General'}</span>
+                                    </div>
                                     ${valuesHtml}
-                                    <tr><td colspan="2"><hr style="border: 0; border-top: 1px solid #eee; margin: 6px 0;"></td></tr>
-                                    <tr><td style="color: #888; padding: 4px 0; font-size: 11px;"><i class="fa-regular fa-clock" style="width: 20px; text-align:center;"></i> Updated:</td><td style="text-align:right; font-size: 11px;">${new Date(timestamp).toLocaleTimeString()}</td></tr>
-                                </table>
+                                    <div class="popup-row">
+                                        <span class="popup-label"><i class="fa-regular fa-clock"></i> Updated</span>
+                                        <span class="popup-value" style="color:#aaa; font-size:11px;">${timestamp ? new Date(timestamp).toLocaleTimeString() : 'Never'}</span>
+                                    </div>
+                                    ${cctvBtn}
+                                </div>
                             </div>
                         `;
 
@@ -747,9 +2469,8 @@
                             markers[device_id].iconClass = baseIcon;
                         }
 
-                        // Only update UI Panel & Chart if this is the selected device (or first one if none selected)
                         const currentSelect = document.getElementById('device-select').value;
-                        if (currentSelect === device_id || (!currentSelect && dataList.indexOf(data) === 0)) {
+                        if (currentSelect && currentSelect === device_id) {
                             
                             document.getElementById('dev-name').textContent = devName;
                             
@@ -760,18 +2481,32 @@
                             const vibEl = document.getElementById('vibration');
                             vibEl.textContent = vibration;
                             vibEl.className = `status-value ${statusClass}`;
+                            
+                            // Update Soil
+                            const soilEl = document.getElementById('soil-moisture');
+                            if (soilEl) {
+                                soilEl.textContent = (data.soil_moisture || 0) + '%';
+                                soilEl.style.color = (data.soil_moisture < 30) ? '#f87171' : '#4ade80';
+                            }
+
+                            updateHydro(lat, lon);
 
                             // Update Tilt Visual
                             const tiltVal = tilt || 0;
                             document.getElementById('tilt-value').textContent = tiltVal + '°';
-                            document.getElementById('tilt-visual').style.transform = `rotate(${tiltVal}deg)`;
-                            // Change color if critical
-                            if (tiltVal > 15) {
-                                document.getElementById('tilt-visual').style.backgroundColor = 'rgba(255, 0, 0, 0.6)';
-                                document.getElementById('tilt-visual').style.borderColor = '#FF0000';
-                            } else {
-                                document.getElementById('tilt-visual').style.backgroundColor = 'rgba(0, 255, 255, 0.6)';
-                                document.getElementById('tilt-visual').style.borderColor = '#00FFFF';
+                            // Artificial Horizon Rotation
+                            const horizon = document.getElementById('ai-horizon');
+                            if (horizon) {
+                                horizon.style.transform = `rotate(${-tiltVal}deg)`; // Negative for correct banking visual
+                                
+                                // Optional: Change horizon color if critical
+                                if (tiltVal > 15) {
+                                    // Make ground redish
+                                    horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B0000 50%)';
+                                } else {
+                                    // Normal Brown
+                                    horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%)';
+                                }
                             }
 
                             document.getElementById('battery').textContent = battery + '%';
@@ -802,7 +2537,7 @@
 
         // Helper to load history
         function loadHistory(deviceId) {
-            fetch(`/api/v1/history/${deviceId}`)
+            fetch(withBase(`api/v1/history/${deviceId}?days=2&limit=5000`))
                 .then(res => res.json())
                 .then(history => {
                     if (!Array.isArray(history)) return;
@@ -813,25 +2548,45 @@
                     history.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
                     const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString());
-                    const dataWater = history.map(h => h.water_level || 0);
-                    const dataVib = history.map(h => h.vibration || 0);
+                const dataWater = history.map(h => h.water_level || 0);
+                const dataVib = history.map(h => h.vibration || 0);
+                const dataSoil = history.map(h => h.soil_moisture || 0);
 
-                    sensorChart.data.labels = labels;
-                    sensorChart.data.datasets[0].data = dataWater;
-                    sensorChart.data.datasets[1].data = dataVib;
-                    sensorChart.update();
-                })
-                .catch(err => console.error("History Error:", err));
+                sensorChart.data.labels = labels;
+                sensorChart.data.datasets[0].data = dataWater;
+                sensorChart.data.datasets[1].data = dataVib;
+                // Add Soil Dataset if not exists
+                if (sensorChart.data.datasets.length < 3) {
+                     sensorChart.data.datasets.push({
+                        label: 'Soil (%)',
+                        data: dataSoil,
+                        borderColor: '#00FF00',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false,
+                        yAxisID: 'y'
+                    });
+                } else {
+                    sensorChart.data.datasets[2].data = dataSoil;
+                }
+                sensorChart.update();
+            })
+            .catch(err => console.error("History Error:", err));
         }
 
         // Change Handler
         document.getElementById('device-select').addEventListener('change', function(e) {
             const deviceId = e.target.value;
             if (deviceId) {
+                const grid = document.getElementById('device-status-grid');
+                if (grid) grid.style.display = '';
+                const chartBox = document.getElementById('chart-container');
+                if (chartBox) chartBox.style.display = '';
                 // Clear chart
                 sensorChart.data.labels = [];
                 sensorChart.data.datasets[0].data = [];
                 sensorChart.data.datasets[1].data = [];
+                if(sensorChart.data.datasets[2]) sensorChart.data.datasets[2].data = [];
                 sensorChart.update();
                 
                 // Fetch History
@@ -839,8 +2594,61 @@
                 
                 // Trigger immediate update for current values
                 updateMap(); 
+            } else {
+                const grid = document.getElementById('device-status-grid');
+                if (grid) grid.style.display = 'none';
+                const chartBox = document.getElementById('chart-container');
+                if (chartBox) chartBox.style.display = 'none';
+                sensorChart.data.labels = [];
+                sensorChart.data.datasets[0].data = [];
+                sensorChart.data.datasets[1].data = [];
+                if(sensorChart.data.datasets[2]) sensorChart.data.datasets[2].data = [];
+                sensorChart.update();
+                setHydroUIEmpty();
             }
         });
+
+        let hydroLastKey = '';
+        let hydroLastAt = 0;
+
+        function setHydroUIEmpty() {
+            const el24 = document.getElementById('hydro-rain-24h');
+            const el72 = document.getElementById('hydro-rain-72h');
+            const elRisk = document.getElementById('hydro-risk');
+            if (el24) el24.textContent = '-';
+            if (el72) el72.textContent = '-';
+            if (elRisk) elRisk.textContent = '-';
+        }
+
+        function updateHydro(lat, lon) {
+            if (!lat || !lon) {
+                setHydroUIEmpty();
+                return;
+            }
+            const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+            const now = Date.now();
+            if (key === hydroLastKey && (now - hydroLastAt) < 5 * 60 * 1000) return;
+            hydroLastKey = key;
+            hydroLastAt = now;
+
+            fetch(withBase(`api/v1/hydro?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`))
+                .then(res => res.json())
+                .then(h => {
+                    const el24 = document.getElementById('hydro-rain-24h');
+                    const el72 = document.getElementById('hydro-rain-72h');
+                    const elRisk = document.getElementById('hydro-risk');
+
+                    const r24 = (h && typeof h.rain_24h_mm === 'number') ? h.rain_24h_mm : null;
+                    const r72 = (h && typeof h.rain_72h_mm === 'number') ? h.rain_72h_mm : null;
+                    const risk = (h && typeof h.risk_level === 'string') ? h.risk_level : null;
+                    const score = (h && typeof h.risk_score === 'number') ? h.risk_score : null;
+
+                    if (el24) el24.textContent = (r24 == null) ? '-' : `${r24} mm`;
+                    if (el72) el72.textContent = (r72 == null) ? '-' : `${r72} mm`;
+                    if (elRisk) elRisk.textContent = (risk && score != null) ? `${risk} (${score})` : '-';
+                })
+                .catch(() => setHydroUIEmpty());
+        }
 
         setInterval(updateMap, 1000);
         updateMap();

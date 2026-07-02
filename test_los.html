@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test LoS Calculation</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* Reset & Base */
+        * { box-sizing: border-box; }
+        html, body { 
+            height: 100%; 
+            width: 100%;
+            margin: 0; 
+            padding: 0; 
+            overflow: hidden; 
+        }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #121212; 
+            color: #eee; 
+            position: relative; /* Context for absolute positioning */
+        }
+
+        /* Sidebar - Floating on Left */
+        .sidebar { 
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 350px; 
+            background: #1e1e1e; 
+            padding: 20px; 
+            border-right: 1px solid #333; 
+            box-shadow: 2px 0 15px rgba(0,0,0,0.8); 
+            overflow-y: auto; 
+            z-index: 1000; /* Above Map */
+            display: flex; 
+            flex-direction: column; 
+        }
+
+        /* Map Container - Full Screen Background */
+        .map-container { 
+            position: absolute;
+            top: 0;
+            left: 0; /* Map sits behind sidebar? No, let's offset it */
+            left: 350px; /* Offset by sidebar width */
+            right: 0;
+            bottom: 0;
+            background: #333; /* Fallback color if map fails */
+            z-index: 0;
+        }
+        #map { 
+            width: 100%; 
+            height: 100%; 
+        }
+
+        /* Result Box - Floating Bottom Panel */
+        .result-box { 
+            position: absolute;
+            bottom: 20px;
+            left: 370px; /* Sidebar width + 20px margin */
+            right: 20px;
+            height: 350px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.5);
+            display: none; /* Hidden by default */
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+        }
+        .chart-container { 
+            height: 250px; 
+            width: 100%;
+        }
+        
+        h2 { color: #00FFFF; border-bottom: 1px solid #333; padding-bottom: 10px; margin-top: 0; display: flex; align-items: center; gap: 10px; }
+        h3 { color: #aaa; font-size: 1rem; margin-top: 0; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.8rem; color: #888; }
+        input { width: 100%; padding: 10px; box-sizing: border-box; background: #2a2a2a; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: monospace; }
+        input:focus { border-color: #00FFFF; outline: none; }
+        input[readonly] { background: #222; color: #aaa; border-color: #333; cursor: not-allowed; }
+
+        button { width: 100%; background: #00FFFF; color: #000; border: none; padding: 12px; cursor: pointer; border-radius: 4px; font-weight: bold; margin-bottom: 10px; transition: all 0.2s; text-transform: uppercase; letter-spacing: 1px; }
+        button:hover { background: #00cccc; transform: translateY(-1px); }
+        button.secondary { background: #333; color: #ccc; border: 1px solid #444; }
+        button.secondary:hover { background: #444; color: #fff; border-color: #666; }
+        
+        pre { background: #111; color: #00FF00; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 0.8rem; border: 1px solid #333; font-family: 'Consolas', monospace; }
+        .result-box { margin-top: 20px; display: none; background: #252525; padding: 15px; border-radius: 6px; border: 1px solid #444; }
+        .chart-container { margin-top: 15px; height: 250px; }
+        
+        .point-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .point-btn {
+            flex: 1;
+            padding: 10px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: #aaa;
+            border-radius: 4px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .point-btn:hover { background: #333; color: #fff; }
+        .point-btn.active {
+            background: rgba(0, 255, 255, 0.1);
+            color: #00FFFF;
+            border-color: #00FFFF;
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>📡 LoS Calculator</h2>
+    <p style="font-size: 0.8rem; color: #666;">Click on map to set points or enter manually.</p>
+    
+    <div class="point-selector">
+        <button id="btn-set-p1" class="point-btn active" onclick="setMode('p1')"><i class="fa-solid fa-tower-broadcast"></i> Point A</button>
+        <button id="btn-set-p2" class="point-btn" onclick="setMode('p2')"><i class="fa-solid fa-satellite-dish"></i> Point B</button>
+    </div>
+
+    <div style="border-bottom: 1px solid #333; margin-bottom: 15px; padding-bottom: 10px;">
+        <h3><i class="fa-solid fa-tower-broadcast" style="color: #00FFFF;"></i> Transmitter (A)</h3>
+        <div class="form-group">
+            <label>LATITUDE, LONGITUDE</label>
+            <input type="text" id="coord1" value="-7.4000, 109.7000" readonly>
+        </div>
+        <div class="form-group">
+            <label>ANTENNA HEIGHT (m) - Above Ground</label>
+            <input type="number" id="h1" value="5">
+        </div>
+    </div>
+    
+    <div style="border-bottom: 1px solid #333; margin-bottom: 15px; padding-bottom: 10px;">
+        <h3><i class="fa-solid fa-satellite-dish" style="color: #FFD700;"></i> Receiver (B)</h3>
+        <div class="form-group">
+            <label>LATITUDE, LONGITUDE</label>
+            <input type="text" id="coord2" value="-7.4200, 109.7200" readonly>
+        </div>
+        <div class="form-group">
+            <label>ANTENNA HEIGHT (m) - Above Ground</label>
+            <input type="number" id="h2" value="5">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>FREQUENCY (MHz)</label>
+        <input type="number" id="freq" value="915">
+    </div>
+
+    <button onclick="calculateLoS()"><i class="fa-solid fa-calculator"></i> CALCULATE LOS</button>
+    <button class="secondary" onclick="clearMap()"><i class="fa-solid fa-eraser"></i> CLEAR MAP</button>
+    <button class="secondary" onclick="forceResizeMap()" style="background: #444; color: #aaa; margin-top: 5px; font-size: 0.7rem;"><i class="fa-solid fa-rotate"></i> REFRESH MAP (DEBUG)</button>
+</div>
+
+<div class="map-container">
+    <div id="map"></div>
+</div>
+
+<!-- Floating Link Budget Card (Top Right) -->
+<div id="link-budget-card" style="position: absolute; top: 20px; right: 20px; width: 320px; background: #2a2a2a; border-radius: 6px; border: 1px solid #444; z-index: 2000; box-shadow: 0 5px 15px rgba(0,0,0,0.5); display: none; overflow: hidden;">
+    <div style="background: #1e1e1e; padding: 10px 15px; border-bottom: 1px solid #444; display: flex; justify-content: space-between; align-items: center;">
+        <h4 style="margin: 0; color: #00FFFF; font-size: 0.95rem;"><i class="fa-solid fa-calculator"></i> Link Budget Analysis</h4>
+        <button onclick="document.getElementById('link-budget-card').style.display='none'" style="background:none; border:none; color:#aaa; cursor:pointer; font-size:1rem; padding:0;"><i class="fa-solid fa-times"></i></button>
+    </div>
+    
+    <div id="lora-stats" style="padding: 15px;">
+        <!-- Link Budget Table -->
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; color: #ddd;">
+            <tr style="border-bottom: 1px solid #333;">
+                <td style="padding: 5px 0; color: #888;">TX Power</td>
+                <td style="text-align: right;">+20 dBm</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #333;">
+                <td style="padding: 5px 0; color: #888;">Gains (TX+RX)</td>
+                <td style="text-align: right;">+4 dBi</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #333;">
+                <td style="padding: 5px 0; color: #FF6B6B;">FSPL (Free Space)</td>
+                <td style="text-align: right; color: #FF6B6B;" id="stat-fspl">- dB</td>
+            </tr>
+            <tr style="border-bottom: 2px solid #555;">
+                <td style="padding: 5px 0; color: #FF6B6B;">Diffraction Loss</td>
+                <td style="text-align: right; color: #FF6B6B;" id="stat-diff">- dB</td>
+            </tr>
+            
+            <!-- Result -->
+            <tr style="background: rgba(0, 255, 255, 0.05);">
+                <td style="padding: 8px 0; font-weight: bold;">Est. RSSI</td>
+                <td style="text-align: right; font-weight: bold; font-family: monospace; font-size: 1.1rem;" id="stat-rssi">- dBm</td>
+            </tr>
+            <tr>
+                <td style="padding: 5px 0; color: #888; font-size: 0.75rem;">Sensitivity (SF12)</td>
+                <td style="text-align: right; color: #888; font-size: 0.75rem;">-137 dBm</td>
+            </tr>
+            <tr style="border-top: 1px solid #444;">
+                <td style="padding: 8px 0; font-weight: bold;">Link Margin</td>
+                <td style="text-align: right; font-weight: bold;" id="stat-margin">- dB</td>
+            </tr>
+        </table>
+
+        <div style="margin-top: 15px; text-align: center; padding: 8px; border-radius: 4px; background: #111; border: 1px solid #333;">
+            <span style="color: #888; font-size: 0.8rem;">Signal Quality</span><br>
+            <span id="stat-quality" style="font-weight: bold; font-size: 1.2rem;">-</span>
+        </div>
+        
+        <button onclick="generatePDF()" style="margin-top: 15px; background: #FFD700; color: #000;"><i class="fa-solid fa-file-pdf"></i> DOWNLOAD REPORT (PDF)</button>
+    </div>
+</div>
+
+<div id="result" class="result-box">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3><i class="fa-solid fa-chart-area"></i> Elevation Profile</h3>
+        <button onclick="document.getElementById('result').style.display='none'" style="width: auto; padding: 5px 10px; background: transparent; border: 1px solid #444; color: #aaa;"><i class="fa-solid fa-times"></i></button>
+    </div>
+    
+    <div style="display: flex; gap: 20px; height: 100%;">
+        <div style="flex: 1; display: flex; flex-direction: column;">
+            <div id="summary" style="margin-bottom: 10px; font-weight: bold;"></div>
+            <div class="chart-container" style="flex: 1; height: auto;">
+                <canvas id="elevationChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    console.log("Script starting...");
+
+    // Global Variables
+    var map = null;
+    var marker1 = null;
+    var marker2 = null;
+    var line = null;
+    var chart = null;
+    var activeMode = 'p1';
+
+    // Initialization Function
+    function initMap() {
+        console.log("Initializing map...");
+        
+        if (typeof L === 'undefined') {
+            console.error("Leaflet not loaded!");
+            alert("Leaflet JS not loaded. Please check your internet connection.");
+            return;
+        }
+
+        var mapContainer = document.getElementById('map');
+        if (!mapContainer) {
+            console.error("Map container not found!");
+            return;
+        }
+
+        // Initialize Map
+        map = L.map('map', {
+            preferCanvas: true // Use Canvas renderer for vector layers (fixes html2canvas shift issues)
+        }).setView([-7.40, 109.70], 13);
+        
+        // Tile Layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        console.log("Map created.");
+
+        // Custom Icons (Technical Style - Dark/Black - Thin Lines)
+        // TX / Gateway Icon (Tower)
+        var iconA = L.divIcon({
+            className: 'custom-icon',
+            html: `<div style="text-align:center; position: relative;">
+                    <!-- Use SVG for precise thin lines -->
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 2px #fff);">
+                        <path d="M12 2L12 22"></path>
+                        <path d="M8 22L16 22"></path>
+                        <path d="M9 10L15 10"></path>
+                        <path d="M10 6L14 6"></path>
+                        <path d="M12 2L8 22"></path>
+                        <path d="M12 2L16 22"></path>
+                        <path d="M6 14C6 14 4 12 4 9C4 7 6 6 6 6"></path>
+                        <path d="M18 14C18 14 20 12 20 9C20 7 18 6 18 6"></path>
+                    </svg>
+                    <div style="position:absolute; bottom:-5px; left:50%; transform:translateX(-50%); background:black; color:white; font-size:10px; padding:1px 4px; border-radius:3px; white-space:nowrap;">TX / GW</div>
+                   </div>`,
+            iconSize: [36, 36],
+            iconAnchor: [18, 36],
+            popupAnchor: [0, -36]
+        });
+
+        // RX / Node Icon (Antenna/Node)
+        var iconB = L.divIcon({
+            className: 'custom-icon',
+            html: `<div style="text-align:center; position: relative;">
+                    <!-- SVG for thin node icon -->
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 2px #fff);">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M12 15L12 22"></path>
+                        <path d="M8 22L16 22"></path>
+                        <path d="M5 9C5 9 8 5 12 5C16 5 19 9 19 9"></path>
+                        <path d="M2 12C2 12 6 6 12 6C18 6 22 12 22 12"></path>
+                    </svg>
+                    <div style="position:absolute; bottom:-5px; left:50%; transform:translateX(-50%); background:black; color:white; font-size:10px; padding:1px 4px; border-radius:3px; white-space:nowrap;">RX / Node</div>
+                   </div>`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 32],
+            popupAnchor: [0, -32]
+        });
+
+        // Markers
+        marker1 = L.marker([-7.40, 109.70], {draggable: true, icon: iconA}).addTo(map).bindPopup("<b>Point A (Transmitter)</b><br>Gateway Location");
+        marker2 = L.marker([-7.42, 109.72], {draggable: true, icon: iconB}).addTo(map).bindPopup("<b>Point B (Receiver)</b><br>Node Location");
+
+        // Events
+        marker1.on('dragend', function(e) { updateCoordInput('p1', e.target.getLatLng()); });
+        marker2.on('dragend', function(e) { updateCoordInput('p2', e.target.getLatLng()); });
+
+        map.on('click', function(e) {
+            if (activeMode === 'p1') {
+                marker1.setLatLng(e.latlng);
+                updateCoordInput('p1', e.latlng);
+                setMode('p2'); 
+            } else {
+                marker2.setLatLng(e.latlng);
+                updateCoordInput('p2', e.latlng);
+            }
+        });
+
+        // Force Resize
+        setTimeout(function() {
+            map.invalidateSize();
+            console.log("Map resized (auto).");
+        }, 500);
+    }
+
+    // Helper Functions
+    function setMode(mode) {
+        activeMode = mode;
+        document.getElementById('btn-set-p1').className = mode === 'p1' ? 'point-btn active' : 'point-btn';
+        document.getElementById('btn-set-p2').className = mode === 'p2' ? 'point-btn active' : 'point-btn';
+    }
+
+    function updateCoordInput(point, latlng) {
+        var val = latlng.lat.toFixed(5) + ', ' + latlng.lng.toFixed(5);
+        if (point === 'p1') document.getElementById('coord1').value = val;
+        else document.getElementById('coord2').value = val;
+    }
+
+    function clearMap() {
+        if (line) map.removeLayer(line);
+        document.getElementById('result').style.display = 'none';
+    }
+
+    function forceResizeMap() {
+        if (map) {
+            map.invalidateSize();
+            console.log("Map resize forced manually.");
+        } else {
+            console.log("Map variable is null, trying to re-init...");
+            initMap();
+        }
+    }
+
+    async function calculateLoS() {
+        if (!marker1 || !marker2) { alert("Markers not initialized"); return; }
+
+        const p1 = marker1.getLatLng();
+        const p2 = marker2.getLatLng();
+        
+        const payload = {
+            point1: { lat: p1.lat, lon: p1.lng, h: parseFloat(document.getElementById('h1').value) },
+            point2: { lat: p2.lat, lon: p2.lng, h: parseFloat(document.getElementById('h2').value) },
+            freq_mhz: parseFloat(document.getElementById('freq').value)
+        };
+
+        document.getElementById('result').style.display = 'block';
+        document.getElementById('link-budget-card').style.display = 'block';
+        const summaryEl = document.getElementById('summary');
+        summaryEl.innerHTML = '<span style="color:#aaa;"><i class="fa-solid fa-spinner fa-spin"></i> Calculating LoS...</span>';
+
+        try {
+            const res = await fetch('/api/v1/calculate-los', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            if (!res.ok) {
+                throw new Error(`Server returned ${res.status}: ${res.statusText}`);
+            }
+
+            const data = await res.json();
+            
+            if (line) map.removeLayer(line);
+            
+            // Determine Status Logic based on LoRa capabilities
+            let statusText = "";
+            let statusColor = "";
+            let lineColor = "";
+
+            if (data.is_line_of_sight_clear) {
+                statusText = "✅ CLEAR LINE OF SIGHT";
+                statusColor = "#00FF00"; // Green
+                lineColor = "#00FF00";
+            } else {
+                // Check if LoRa can survive this obstruction
+                if (data.lora_analysis && (data.lora_analysis.signal_quality === 'Excellent' || data.lora_analysis.signal_quality === 'Good')) {
+                    statusText = "⚠️ OBSTRUCTED (NLOS OK)";
+                    statusColor = "#FFA500"; // Orange
+                    lineColor = "#FFA500";
+                } else {
+                    statusText = "❌ OBSTRUCTED (BLOCKED)";
+                    statusColor = "#FF0000"; // Red
+                    lineColor = "#FF0000";
+                }
+            }
+
+            line = L.polyline([p1, p2], {color: lineColor, weight: 4}).addTo(map);
+            map.fitBounds(line.getBounds(), {padding: [50, 50]});
+            
+            let summaryHTML = `<span style="color:${statusColor}; font-size:1.1rem; font-weight:bold;">${statusText}</span><br>`;
+            
+            // Add NLOS Explanation if needed
+            if (!data.is_line_of_sight_clear && (data.lora_analysis.signal_quality === 'Excellent' || data.lora_analysis.signal_quality === 'Good')) {
+                 summaryHTML += `<div style="background: rgba(255, 165, 0, 0.1); border-left: 3px solid #FFA500; padding: 5px; margin: 5px 0; font-size: 0.8rem; color: #ddd;">
+                    <i class="fa-solid fa-info-circle"></i> <b>Non-Line-of-Sight (NLOS):</b><br>
+                    Secara visual terhalang, namun sinyal LoRa cukup kuat untuk menembus atau memantul (difraksi) melewati halangan ini. Koneksi kemungkinan besar <b>BERHASIL</b>.
+                 </div>`;
+            }
+
+            summaryHTML += `<span style="color:#aaa; font-size:0.9rem;">Distance: ${data.total_distance_km} km</span><br>`;
+            summaryHTML += `<span style="color:#aaa; font-size:0.8rem;">
+                A: ${data.start_point.ground_elev.toFixed(1)}m (Gnd) + ${data.start_point.antenna_h}m (Ant) = ${data.start_point.total_h.toFixed(1)}m<br>
+                B: ${data.end_point.ground_elev.toFixed(1)}m (Gnd) + ${data.end_point.antenna_h}m (Ant) = ${data.end_point.total_h.toFixed(1)}m
+            </span>`;
+            
+            summaryEl.innerHTML = summaryHTML;
+
+            // Update LoRa Stats
+            if (data.lora_analysis) {
+                const lora = data.lora_analysis;
+                const qColor = lora.signal_quality === 'Excellent' ? '#00FF00' : 
+                               lora.signal_quality === 'Good' ? '#ADFF2F' : 
+                               lora.signal_quality === 'No Signal' ? '#FF0000' : '#FFA500';
+                
+                document.getElementById('stat-quality').innerHTML = `<span style="color:${qColor}">${lora.signal_quality}</span>`;
+                document.getElementById('stat-rssi').innerText = lora.rssi_dbm + ' dBm';
+                
+                // Colorize Margin
+                const marginVal = parseFloat(lora.link_margin_db);
+                const marginColor = marginVal > 20 ? '#00FF00' : marginVal > 10 ? '#ADFF2F' : marginVal > 0 ? '#FFA500' : '#FF0000';
+                document.getElementById('stat-margin').innerHTML = `<span style="color:${marginColor}">+${lora.link_margin_db} dB</span>`;
+                
+                document.getElementById('stat-fspl').innerText = '-' + lora.fspl_db + ' dB';
+                document.getElementById('stat-diff').innerText = '-' + lora.diffraction_loss_db + ' dB';
+            }
+
+            renderChart(data.path_profile);
+
+        } catch (err) {
+            console.error(err);
+            summaryEl.innerHTML = `<span style="color:red;">Error: ${err.message}</span>`;
+        }
+    }
+
+    function renderChart(pathData) {
+        const ctx = document.getElementById('elevationChart').getContext('2d');
+        const labels = pathData.map(d => d.distance_km);
+        const terrain = pathData.map(d => d.terrain_h);
+        const los = pathData.map(d => d.los_h);
+        const fresnelUpper = pathData.map(d => d.fresnel_upper);
+        const fresnelLower = pathData.map(d => d.fresnel_lower);
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Terrain',
+                        data: terrain,
+                        borderColor: '#888888',
+                        backgroundColor: 'rgba(100, 100, 100, 0.5)',
+                        fill: true,
+                        pointRadius: 0,
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Line of Sight',
+                        data: los,
+                        borderColor: '#00FFFF',
+                        borderWidth: 2,
+                        fill: false,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Fresnel Zone',
+                        data: fresnelUpper,
+                        borderColor: 'rgba(0, 255, 0, 0.5)',
+                        backgroundColor: 'rgba(0, 255, 0, 0.2)', // Increased opacity
+                        fill: false, // Don't fill here
+                        pointRadius: 0,
+                        borderWidth: 1,
+                        borderDash: [5, 5]
+                    },
+                    {
+                        label: 'Fresnel Lower',
+                        data: fresnelLower,
+                        borderColor: 'rgba(0, 255, 0, 0.5)',
+                        backgroundColor: 'rgba(0, 255, 0, 0.2)', // Add background color for fill
+                        fill: '-1', // Fill to previous dataset (Fresnel Zone Upper)
+                        pointRadius: 0,
+                        borderWidth: 1,
+                        borderDash: [5, 5]
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Distance (km)', color: '#aaa' },
+                        grid: { color: '#333' },
+                        ticks: { color: '#aaa' }
+                    },
+                    y: {
+                        title: { display: true, text: 'Elevation (m)', color: '#aaa' },
+                        grid: { color: '#333' },
+                        ticks: { color: '#aaa' }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { color: '#fff' } },
+                    tooltip: { mode: 'index', intersect: false }
+                }
+            }
+        });
+    }
+
+    // Run Init
+    initMap();
+
+    function loadImage(url) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = "Anonymous";
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = url;
+        });
+    }
+
+    // PDF Generation
+    async function generatePDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('landscape'); // A4 Landscape
+
+        // --- Header ---
+        const reportNo = "EWS-" + Date.now().toString().slice(-6);
+        const title = "Kalkulasi Link Budget Link EWS No: " + reportNo;
+        
+        // Add Logo
+        try {
+            // Try JPG first, fallback to PNG if needed, or handle error
+            let logoUrl = 'data/orion.jpg'; // Path corrected
+            // Check if jpg exists via fetch head or just try load
+            // Simple approach: try load, catch error
+            let logo;
+            try {
+                logo = await loadImage(logoUrl);
+            } catch (e) {
+                console.log("data/orion.jpg not found, trying orion-light.png");
+                logo = await loadImage('orion-light.png');
+            }
+            
+            // Aspect ratio of logo? Assuming standard landscape logo.
+            // Place at Top Right
+            if (logo) doc.addImage(logo, 'JPEG', 240, 10, 40, 15); 
+        } catch (e) {
+            console.log("Logo not found or error loading: " + e);
+        }
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.setTextColor(0, 0, 0);
+        doc.text(title, 14, 20);
+        
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(100, 100, 100);
+        doc.text("Generated on: " + new Date().toLocaleString(), 14, 26);
+
+        // --- Section 1: Technical Parameters ---
+        const startPoint = marker1 ? marker1.getLatLng() : {lat:0, lng:0};
+        const endPoint = marker2 ? marker2.getLatLng() : {lat:0, lng:0};
+        
+        const paramsData = [
+            ["Parameter", "Value", "Unit"],
+            ["Frequency", document.getElementById('freq').value, "MHz"],
+            ["TX Power", "20", "dBm"],
+            ["Gains (TX+RX)", "4", "dBi"],
+            ["Point A (TX)", `${startPoint.lat.toFixed(5)}, ${startPoint.lng.toFixed(5)}`, "Lat/Lon"],
+            ["Point A Height", document.getElementById('h1').value, "m (AGL)"],
+            ["Point B (RX)", `${endPoint.lat.toFixed(5)}, ${endPoint.lng.toFixed(5)}`, "Lat/Lon"],
+            ["Point B Height", document.getElementById('h2').value, "m (AGL)"]
+        ];
+
+        doc.autoTable({
+            startY: 35,
+            head: [paramsData[0]],
+            body: paramsData.slice(1),
+            theme: 'grid',
+            headStyles: { fillColor: [0, 100, 100] },
+            styles: { fontSize: 10 },
+            margin: { left: 14, right: 155 } // Left side table (Width ~128mm)
+        });
+
+        // --- Section 2: Link Budget Results ---
+        // Get values from DOM since they are calculated
+        const fspl = document.getElementById('stat-fspl').innerText.replace(' dB', '');
+        const diff = document.getElementById('stat-diff').innerText.replace(' dB', '');
+        const rssi = document.getElementById('stat-rssi').innerText.replace(' dBm', '');
+        const margin = document.getElementById('stat-margin').innerText.replace(' dB', '').replace('+', '');
+        const quality = document.getElementById('stat-quality').innerText;
+
+        const resultsData = [
+            ["Metric", "Value", "Status"],
+            ["Distance", (line ? (line.getLatLngs()[0].distanceTo(line.getLatLngs()[1])/1000).toFixed(3) : "0"), "km"],
+            ["FSPL (Loss)", fspl, "dB"],
+            ["Diffraction Loss", diff, "dB"],
+            ["Est. RSSI", rssi, "dBm"],
+            ["Sensitivity", "-137", "dBm"],
+            ["Link Margin", margin, "dB"],
+            ["Signal Quality", quality, ""]
+        ];
+
+        doc.autoTable({
+            startY: 35,
+            head: [resultsData[0]],
+            body: resultsData.slice(1),
+            theme: 'grid',
+            headStyles: { fillColor: [0, 0, 0] },
+            styles: { fontSize: 10 },
+            margin: { left: 155 } // Right side table (Start at 155mm)
+        });
+        
+        // Calculate Y position for Map/Chart based on Table height
+        // autoTable stores finalY in doc.lastAutoTable.finalY
+        let finalY = doc.lastAutoTable.finalY + 10;
+        if (finalY < 100) finalY = 100; // Ensure minimum spacing
+
+        // --- Section 3: Map Capture ---
+        const mapEl = document.getElementById('map');
+        if (mapEl) {
+            try {
+                if (line) map.fitBounds(line.getBounds(), {padding: [20, 20]});
+                await new Promise(r => setTimeout(r, 1000)); 
+                
+                const mapRect = mapEl.getBoundingClientRect();
+                const mapCanvas = await html2canvas(mapEl, {
+                    useCORS: true,
+                    allowTaint: true,
+                    logging: false,
+                    scale: 2 
+                });
+                
+                const mapImg = mapCanvas.toDataURL("image/png");
+                
+                // --- Calculate Chart & Table First to determine Map Height ---
+                
+                // Right Side Width
+                const chartWidth = 179; 
+                const chartX = 104;
+                
+                // Capture Chart
+                let chartImg = null;
+                let chartHeight = 0;
+                
+                const chartCanvas = document.getElementById('elevationChart');
+                if (chartCanvas) {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = chartCanvas.width;
+                    tempCanvas.height = chartCanvas.height;
+                    const ctx = tempCanvas.getContext('2d');
+                    
+                    ctx.fillStyle = '#1e1e1e';
+                    ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+                    ctx.drawImage(chartCanvas, 0, 0);
+                    
+                    chartImg = tempCanvas.toDataURL("image/png");
+                    const chartRatio = chartCanvas.height / chartCanvas.width;
+                    chartHeight = chartWidth * chartRatio;
+                }
+                
+                // Recommendation Table Data
+                const quality = document.getElementById('stat-quality').innerText;
+                const isGood = (quality === 'Excellent' || quality === 'Good');
+                const recData = [
+                    ["Rekomendasi Perangkat", "Spesifikasi"],
+                    ["Radio Module", "Orion LoRa SX1276 / SX1262"],
+                    ["Frequency Band", "915 MHz (AS923-2)"],
+                    ["Antenna Type", isGood ? "Omni-directional (3-5 dBi)" : "Yagi Directional (High Gain >10 dBi)"],
+                    ["Mounting Height", "Min. " + document.getElementById('h1').value + "m (Clear of obstacles)"],
+                    ["Power Supply", "Solar Panel + LiFePO4 (Autonomous)"]
+                ];
+                
+                // Calculate Table Height (Approx 7mm per row + header)
+                // jsPDF autoTable doesn't give height easily before drawing.
+                // Let's assume standard height: Header (8mm) + 5 rows * 6mm = 38mm.
+                // Let's draw table first to get finalY? No, we need layout.
+                // Let's just force Map Height to match (Chart + Gap + Table)
+                const recTableHeight = 8 + (recData.length - 1) * 7; 
+                const rightSideTotalHeight = chartHeight + 10 + recTableHeight;
+                
+                // --- Draw Map (Left Side) ---
+                // Force Map to match Right Side Height
+                const mapDisplayWidth = 80;
+                const mapDisplayHeight = rightSideTotalHeight; 
+                // Note: Aspect ratio might be skewed if we force height.
+                // Better to crop or fit? 
+                // Let's just set dimensions, PDF image will stretch. 
+                // To avoid stretch, we should have captured map with correct aspect ratio?
+                // Too complex for now. Let's just stretch or fit.
+                
+                doc.addImage(mapImg, 'PNG', 14, finalY, mapDisplayWidth, mapDisplayHeight);
+                doc.setFontSize(9);
+                doc.text("Fig 1. Map Visualization", 14, finalY + mapDisplayHeight + 5);
+
+                // --- Draw Chart (Right Side) ---
+                if (chartImg) {
+                    doc.setFillColor(30, 30, 30);
+                    doc.rect(chartX, finalY, chartWidth, chartHeight, 'F');
+                    doc.addImage(chartImg, 'PNG', chartX, finalY, chartWidth, chartHeight);
+                    doc.setTextColor(0,0,0);
+                    doc.text("Fig 2. Elevation Profile", chartX, finalY + chartHeight + 5);
+                }
+                
+                // --- Draw Recommendation Table (Below Chart) ---
+                const recY = finalY + chartHeight + 10;
+                
+                doc.autoTable({
+                    startY: recY,
+                    head: [recData[0]],
+                    body: recData.slice(1),
+                    theme: 'grid',
+                    headStyles: { fillColor: [0, 128, 128], fontSize: 8 }, // Teal/Green color (0, 128, 128)
+                    styles: { fontSize: 8, cellPadding: 2 },
+                    margin: { left: chartX }, // Align with Chart
+                    tableWidth: chartWidth // Same width as chart
+                });
+
+                // Update finalY
+                finalY += rightSideTotalHeight + 10;
+                
+                // --- Info Text ---
+                doc.setFontSize(9);
+                doc.setTextColor(80, 80, 80);
+                doc.setFont("helvetica", "italic");
+                const infoText = "Info: Link budget ini merupakan kalkulasi yang dibuat secara otomatis menggunakan aplikasi EWS Orion untuk kepentingan penghitungan kualitas link antar node ews Orion.";
+                doc.text(infoText, 14, finalY);
+
+            } catch (err) {
+                console.error("Capture error:", err);
+            }
+        }
+        
+        // If map capture fails, we still want info text
+        if (!mapEl) {
+             doc.setFontSize(9);
+             doc.setTextColor(80, 80, 80);
+             doc.setFont("helvetica", "italic");
+             const infoText = "Info: Link budget ini merupakan kalkulasi yang dibuat secara otomatis menggunakan aplikasi EWS Orion untuk kepentingan penghitungan kualitas link antar node ews Orion.";
+             doc.text(infoText, 14, finalY + 10);
+        }
+
+        // --- Footer ---
+        const pageCount = doc.internal.getNumberOfPages();
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(150, 150, 150);
+        for(let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.text('Page ' + String(i) + ' of ' + String(pageCount), 297-20, 210-10, null, null, "right");
+        }
+
+        doc.save(reportNo + '_LinkBudget.pdf');
+    }
+
+</script>
+
+</body>
+</html>

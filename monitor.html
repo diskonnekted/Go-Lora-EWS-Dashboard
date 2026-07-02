@@ -11,8 +11,15 @@
         
         .grid-container {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
             gap: 20px;
+            width: 100%;
+        }
+
+        @media (max-width: 900px) {
+            .grid-container {
+                grid-template-columns: 1fr; /* Stack on mobile */
+            }
         }
 
         .device-card {
@@ -21,7 +28,51 @@
             padding: 15px;
             border: 1px solid #333;
             box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            cursor: pointer;
         }
+
+        .device-card.fullscreen {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            margin: 0;
+            z-index: 10000;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .device-card.fullscreen .chart-wrapper {
+            height: 60vh;
+        }
+
+        .fullscreen-exit {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid #444;
+            color: #eee;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        .fullscreen-exit:hover { background: rgba(255,255,255,0.12); }
+
+        .zero-btn {
+            margin-top: 6px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background: rgba(255,255,255,0.08);
+            color: #ddd;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.75rem;
+        }
+
+        .zero-btn:hover { background: rgba(255,255,255,0.12); }
 
         .device-header {
             display: flex;
@@ -54,6 +105,7 @@
         .stat-item { text-align: center; }
         .stat-label { font-size: 0.8rem; color: #888; display: block; }
         .stat-value { font-size: 1.1rem; font-weight: bold; color: #fff; }
+        .stat-item.hidden { display: none; }
 
         .btn-refresh {
             display: block;
@@ -69,6 +121,82 @@
         .btn-refresh:hover { background: #00cccc; }
         
         .nav-link { position: absolute; top: 20px; left: 20px; color: #00FFFF; text-decoration: none; }
+
+        /* Attitude Indicator (Artificial Horizon) - Small Version */
+        .attitude-indicator {
+            width: 80px;
+            height: 80px;
+            background: #222;
+            border-radius: 50%;
+            position: relative;
+            border: 3px solid #444;
+            overflow: hidden;
+            box-shadow: inset 0 0 5px #000;
+        }
+
+        .ai-horizon {
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%);
+            border-radius: 50%;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: center;
+        }
+
+        .ai-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #fff;
+            transform: translateY(-50%);
+        }
+
+        .ai-mask {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.6);
+        }
+
+        .ai-plane {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60%;
+            height: 20%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .ai-wing-left, .ai-wing-right {
+            width: 35%;
+            height: 3px;
+            background: #FFD700;
+            border: 1px solid #000;
+        }
+        
+        .ai-wing-left { margin-right: 4px; border-radius: 2px 0 0 2px; }
+        .ai-wing-right { margin-left: 4px; border-radius: 0 2px 2px 0; }
+
+        .ai-dot {
+            width: 4px;
+            height: 4px;
+            background: #FFD700;
+            border-radius: 50%;
+            border: 1px solid #000;
+        }
     </style>
 </head>
 <body>
@@ -90,14 +218,27 @@
     <script>
         // Store chart instances to update them later
         const charts = {};
+        const chartLastLoad = {};
+        const CHART_REFRESH_MS = 15000;
 
         async function loadAllData() {
             try {
                 // 1. Get List of Devices
                 const devicesRes = await fetch('/api/v1/latest');
-                const devices = await devicesRes.json();
+                if (!devicesRes.ok) {
+                    throw new Error(`latest ${devicesRes.status}`);
+                }
+                const devicesJson = await devicesRes.json();
+                const devices = Array.isArray(devicesJson) ? devicesJson : [];
 
                 const grid = document.getElementById('grid');
+                const nowMs = Date.now();
+                if (devices.length === 0) {
+                    grid.innerHTML = `<div style="grid-column:1/-1; color:#aaa; padding:18px; border:1px solid #333; border-radius:10px; background:#1e1e1e;">
+                        Tidak ada device terdaftar / data terbaru tidak tersedia.
+                    </div>`;
+                    return;
+                }
                 
                 // Process each device
                 for (const dev of devices) {
@@ -114,7 +255,10 @@
                                     <div class="device-name">${dev.name || dev.device_id}</div>
                                     <div class="device-village">📍 ${dev.village || '-'} | ${dev.sensor_types || 'General'}</div>
                                 </div>
-                                <div class="device-status" id="status-${dev.device_id}">Checking...</div>
+                                <div style="display:flex; gap:10px; align-items:center;">
+                                    <button class="fullscreen-exit" id="btn-full-${dev.device_id}" type="button">Fullscreen</button>
+                                    <div class="device-status" id="status-${dev.device_id}">Checking...</div>
+                                </div>
                             </div>
                             
                             <div style="display: flex; gap: 15px;">
@@ -124,23 +268,73 @@
                                 <!-- Tilt Visual for Landslide Sensors -->
                                 <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #252525; border-radius: 8px; border: 1px solid #333;">
                                     <span style="font-size: 0.8rem; color: #aaa; margin-bottom: 10px;">Tilt Angle</span>
-                                    <div style="width: 80px; height: 80px; background: #111; border-radius: 50%; position: relative; border: 2px solid #444; display: flex; justify-content: center; align-items: center; box-shadow: inset 0 0 10px #000;">
-                                        <div style="position: absolute; width: 100%; height: 2px; background: #666; top: 50%;"></div>
-                                        <div id="visual-tilt-${dev.device_id}" style="width: 40px; height: 40px; background: rgba(255, 215, 0, 0.6); border: 2px solid #FFD700; border-radius: 4px; transition: transform 0.5s; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);">
-                                            <i class="fa-solid fa-arrow-up" style="font-size: 24px; color: #FFFFFF; font-weight: 900; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8));"></i>
+                                    
+                                    <!-- Artificial Horizon -->
+                                    <div class="attitude-indicator">
+                                        <div id="ai-horizon-${dev.device_id}" class="ai-horizon">
+                                            <div class="ai-line"></div>
+                                        </div>
+                                        <div class="ai-mask"></div>
+                                        <div class="ai-plane">
+                                            <div class="ai-wing-left"></div>
+                                            <div class="ai-dot"></div>
+                                            <div class="ai-wing-right"></div>
                                         </div>
                                     </div>
+
                                     <span id="text-tilt-${dev.device_id}" style="font-size: 1.2rem; font-weight: bold; color: #FFD700; margin-top: 10px;">0°</span>
                                 </div>
                             </div>
 
-                            <div class="stats-row">
-                                <div class="stat-item"><span class="stat-label">Water</span><span class="stat-value" id="val-water-${dev.device_id}">-</span></div>
-                                <div class="stat-item"><span class="stat-label">Vibration</span><span class="stat-value" id="val-vib-${dev.device_id}">-</span></div>
-                                <div class="stat-item"><span class="stat-label">Battery</span><span class="stat-value" id="val-batt-${dev.device_id}">-</span></div>
+                            <div class="stats-row" id="stats-core-${dev.device_id}">
+                                <div class="stat-item" id="wrap-water-${dev.device_id}"><span class="stat-label">Water</span><span class="stat-value" id="val-water-${dev.device_id}">-</span></div>
+                                <div class="stat-item" id="wrap-vib-${dev.device_id}"><span class="stat-label">Vibration</span><span class="stat-value" id="val-vib-${dev.device_id}">-</span></div>
+                                <div class="stat-item" id="wrap-tilt-${dev.device_id}"><span class="stat-label">Tilt</span><span class="stat-value" id="val-tilt-${dev.device_id}">-</span></div>
+                                <div class="stat-item" id="wrap-soil-${dev.device_id}"><span class="stat-label">Soil</span><span class="stat-value" id="val-soil-${dev.device_id}" style="color:#00FF00;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-ext-${dev.device_id}">
+                                    <span class="stat-label">Pergeseran</span>
+                                    <span class="stat-value" id="val-ext-${dev.device_id}" style="color:#A78BFA;">-</span>
+                                    <button class="zero-btn" id="btn-zero-${dev.device_id}" type="button">Set Zero</button>
+                                </div>
+                                <div class="stat-item" id="wrap-batt-${dev.device_id}"><span class="stat-label">Battery</span><span class="stat-value" id="val-batt-${dev.device_id}">-</span></div>
+                            </div>
+                            <div class="stats-row" id="stats-gps-${dev.device_id}">
+                                <div class="stat-item hidden" id="wrap-gps-sat-${dev.device_id}"><span class="stat-label">GPS Sat</span><span class="stat-value" id="val-gps-sat-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-gps-hdop-${dev.device_id}"><span class="stat-label">GPS HDOP</span><span class="stat-value" id="val-gps-hdop-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-gps-lat-${dev.device_id}"><span class="stat-label">GPS Lat</span><span class="stat-value" id="val-gps-lat-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-gps-lon-${dev.device_id}"><span class="stat-label">GPS Lon</span><span class="stat-value" id="val-gps-lon-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-gps-shift-${dev.device_id}"><span class="stat-label">Shift</span><span class="stat-value" id="val-gps-shift-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-gps-speed-${dev.device_id}"><span class="stat-label">Speed</span><span class="stat-value" id="val-gps-speed-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-gps-alt-${dev.device_id}"><span class="stat-label">Alt</span><span class="stat-value" id="val-gps-alt-${dev.device_id}" style="color:#00FFFF;">-</span></div>
+                            </div>
+                            <div class="stats-row" id="stats-env-${dev.device_id}">
+                                <div class="stat-item hidden" id="wrap-bmp-t-${dev.device_id}"><span class="stat-label">Temp</span><span class="stat-value" id="val-bmp-t-${dev.device_id}" style="color:#FF9F1C;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-bmp-p-${dev.device_id}"><span class="stat-label">Pressure</span><span class="stat-value" id="val-bmp-p-${dev.device_id}" style="color:#FF9F1C;">-</span></div>
+                                <div class="stat-item hidden" id="wrap-light-${dev.device_id}"><span class="stat-label">Light</span><span class="stat-value" id="val-light-${dev.device_id}" style="color:#FFD700;">-</span></div>
                             </div>
                         `;
                         grid.appendChild(card);
+
+                        const btn = document.getElementById(`btn-full-${dev.device_id}`);
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            toggleFullscreen(card, dev.device_id);
+                        });
+                        card.addEventListener('click', (e) => {
+                            if (e.target && e.target.closest('canvas')) return;
+                            if (e.target && e.target.closest('button')) return;
+                            toggleFullscreen(card, dev.device_id);
+                        });
+
+                        const btnZero = document.getElementById(`btn-zero-${dev.device_id}`);
+                        if (btnZero) {
+                            btnZero.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                const current = Number((dev && dev.distance_cm) || 0);
+                                localStorage.setItem(`shiftZero:${dev.device_id}`, String(current));
+                                loadAllData();
+                            });
+                        }
                     }
 
                     // Update Status & Current Values
@@ -153,43 +347,127 @@
 
                     document.getElementById(`val-water-${dev.device_id}`).textContent = dev.water_level || 0;
                     document.getElementById(`val-vib-${dev.device_id}`).textContent = dev.vibration || 0;
+                    document.getElementById(`val-tilt-${dev.device_id}`).textContent = (dev.tilt || 0) + '°';
+                    document.getElementById(`val-soil-${dev.device_id}`).textContent = (dev.soil_moisture || 0) + '%';
                     document.getElementById(`val-batt-${dev.device_id}`).textContent = (dev.battery || 0) + '%';
+
+                    const gpsSats = dev.gps_sats || dev.temperature || 0;
+                    const gpsHdop = dev.gps_hdop || dev.infrared || 0;
+                    const gpsLat = dev.gps_lat || 0;
+                    const gpsLon = dev.gps_lon || 0;
+                    const gpsShift = dev.gps_shift_m || 0;
+                    const gpsSpeed = dev.gps_speed_kmh || 0;
+                    const gpsAlt = dev.gps_alt_m || 0;
+
+                    const sensorTypesText = String(dev.sensor_types || '').toLowerCase();
+                    const gpsConfigured = sensorTypesText.includes('location') || sensorTypesText.includes('gps');
+                    const gpsActive = gpsConfigured || gpsSats > 0 || gpsHdop > 0 || gpsLat !== 0 || gpsLon !== 0 || gpsSpeed !== 0 || gpsShift !== 0;
+                    setHidden(`wrap-gps-sat-${dev.device_id}`, !gpsActive);
+                    setHidden(`wrap-gps-hdop-${dev.device_id}`, !gpsActive);
+                    setHidden(`wrap-gps-lat-${dev.device_id}`, !gpsActive || gpsLat === 0);
+                    setHidden(`wrap-gps-lon-${dev.device_id}`, !gpsActive || gpsLon === 0);
+                    setHidden(`wrap-gps-shift-${dev.device_id}`, !gpsActive);
+                    setHidden(`wrap-gps-speed-${dev.device_id}`, !gpsActive);
+                    setHidden(`wrap-gps-alt-${dev.device_id}`, !gpsActive);
+
+                    const extConfigured = sensorTypesText.includes('exten') || sensorTypesText.includes('pergeser') || sensorTypesText.includes('gerak') || sensorTypesText.includes('shift');
+                    const extCm = Number(dev.distance_cm || 0);
+                    const extZero = Number(localStorage.getItem(`shiftZero:${dev.device_id}`) || 0);
+                    const extDelta = extCm - extZero;
+                    const extActive = extConfigured || Math.abs(extCm) > 0.001;
+                    setHidden(`wrap-ext-${dev.device_id}`, !extActive);
+                    if (extActive) document.getElementById(`val-ext-${dev.device_id}`).textContent = `${extDelta.toFixed(1)} cm`;
+
+                    if (gpsActive) {
+                        const gpsWaiting = gpsSats === 0 && gpsHdop === 0 && gpsLat === 0 && gpsLon === 0;
+                        document.getElementById(`val-gps-sat-${dev.device_id}`).textContent = gpsWaiting ? '-' : gpsSats;
+                        document.getElementById(`val-gps-hdop-${dev.device_id}`).textContent = gpsWaiting ? 'waiting' : (gpsHdop ? (Number(gpsHdop) >= 50 ? 'no-fix' : Number(gpsHdop).toFixed(1)) : 0);
+                        document.getElementById(`val-gps-speed-${dev.device_id}`).textContent = `${Number(gpsSpeed).toFixed(1)} km/h`;
+                        document.getElementById(`val-gps-alt-${dev.device_id}`).textContent = `${Number(gpsAlt).toFixed(1)} m`;
+                    }
+                    if (gpsLat !== 0) document.getElementById(`val-gps-lat-${dev.device_id}`).textContent = Number(gpsLat).toFixed(6);
+                    if (gpsLon !== 0) document.getElementById(`val-gps-lon-${dev.device_id}`).textContent = Number(gpsLon).toFixed(6);
+                    if (gpsActive) document.getElementById(`val-gps-shift-${dev.device_id}`).textContent = `${Math.round(gpsShift)} m`;
+
+                    const bmpT = dev.bmp_temp_c || 0;
+                    const bmpP = dev.bmp_pressure_hpa || 0;
+                    const lux = dev.light_lux || 0;
+                    setHidden(`wrap-bmp-t-${dev.device_id}`, bmpT === 0);
+                    setHidden(`wrap-bmp-p-${dev.device_id}`, bmpP === 0);
+                    setHidden(`wrap-light-${dev.device_id}`, lux === 0);
+                    if (bmpT !== 0) document.getElementById(`val-bmp-t-${dev.device_id}`).textContent = `${Number(bmpT).toFixed(1)}°C`;
+                    if (bmpP !== 0) document.getElementById(`val-bmp-p-${dev.device_id}`).textContent = `${Number(bmpP).toFixed(0)} hPa`;
+                    if (lux !== 0) document.getElementById(`val-light-${dev.device_id}`).textContent = `${Math.round(lux)} lx (${luxLabel(lux)})`;
                     
-                    // Update Tilt Visual
+                    // Update Tilt Visual (Artificial Horizon)
                     const tilt = dev.tilt || 0;
                     document.getElementById(`text-tilt-${dev.device_id}`).textContent = tilt + '°';
-                    const tiltVis = document.getElementById(`visual-tilt-${dev.device_id}`);
-                    tiltVis.style.transform = `rotate(${tilt}deg)`;
                     
-                    if (tilt > 15) {
-                        tiltVis.style.backgroundColor = 'rgba(255, 0, 0, 0.6)';
-                        tiltVis.style.borderColor = '#FF0000';
-                        document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FF0000';
-                    } else {
-                        tiltVis.style.backgroundColor = 'rgba(255, 215, 0, 0.6)';
-                        tiltVis.style.borderColor = '#FFD700';
-                        document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FFD700';
+                    const horizon = document.getElementById(`ai-horizon-${dev.device_id}`);
+                    if (horizon) {
+                        horizon.style.transform = `rotate(${-tilt}deg)`;
+                        
+                        if (tilt > 15) {
+                            horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B0000 50%)'; // Redish ground
+                            document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FF0000';
+                        } else {
+                            horizon.style.background = 'linear-gradient(to bottom, #00BFFF 50%, #8B4513 50%)'; // Brown ground
+                            document.getElementById(`text-tilt-${dev.device_id}`).style.color = '#FFD700';
+                        }
                     }
 
                     // Fetch History for Chart
-                    loadChart(dev.device_id);
+                    if (!chartLastLoad[dev.device_id] || (nowMs - chartLastLoad[dev.device_id]) >= CHART_REFRESH_MS) {
+                        chartLastLoad[dev.device_id] = nowMs;
+                        loadChart(dev.device_id);
+                    }
                 }
 
             } catch (err) {
                 console.error("Error loading data:", err);
+                const grid = document.getElementById('grid');
+                if (grid) {
+                    grid.innerHTML = `<div style="grid-column:1/-1; color:#fca5a5; padding:18px; border:1px solid #7f1d1d; border-radius:10px; background:#1e1e1e;">
+                        Gagal memuat data monitor. Coba refresh. (${String(err && err.message ? err.message : err)})
+                    </div>`;
+                }
             }
         }
 
         async function loadChart(deviceId) {
             try {
-                const res = await fetch(`/api/v1/history/${deviceId}`);
-                const history = await res.json();
+                const res = await fetch(`/api/v1/history/${deviceId}?days=1&limit=1500`);
+                const rawHistory = await res.json();
+                const cutoff = Date.now() - (60 * 60 * 1000);
+                let history = (Array.isArray(rawHistory) ? rawHistory : [])
+                    .map(h => ({ ...h, _ts: new Date(h.timestamp).getTime() }))
+                    .filter(h => Number.isFinite(h._ts) && h._ts >= cutoff)
+                    .sort((a, b) => a._ts - b._ts);
+                if (history.length === 0 && Array.isArray(rawHistory) && rawHistory.length > 0) {
+                    history = rawHistory
+                        .map(h => ({ ...h, _ts: new Date(h.timestamp).getTime() }))
+                        .filter(h => Number.isFinite(h._ts))
+                        .sort((a, b) => a._ts - b._ts)
+                        .slice(-1);
+                }
 
                 const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}));
                 const dataWater = history.map(h => h.water_level || 0);
                 const dataVib = history.map(h => h.vibration || 0);
-                // Optionally add Tilt dataset if it's a landslide sensor
-                // const dataTilt = history.map(h => h.tilt || 0);
+                const dataSoil = history.map(h => h.soil_moisture || 0);
+                const zero = Number(localStorage.getItem(`shiftZero:${deviceId}`) || 0);
+                const dataExt = history.map(h => (h.distance_cm || 0) - zero);
+                const nowMs = Date.now();
+                let recentVib = 0;
+                for (let i = history.length - 1; i >= 0; i--) {
+                    const v = Number(history[i].vibration || 0);
+                    if (v > 0 && (nowMs - history[i]._ts) <= (60 * 1000)) {
+                        recentVib = v;
+                        break;
+                    }
+                }
+                const vibEl = document.getElementById(`val-vib-${deviceId}`);
+                if (vibEl && recentVib > 0) vibEl.textContent = recentVib;
 
                 const ctx = document.getElementById(`chart-${deviceId}`).getContext('2d');
 
@@ -198,6 +476,19 @@
                     charts[deviceId].data.labels = labels;
                     charts[deviceId].data.datasets[0].data = dataWater;
                     charts[deviceId].data.datasets[1].data = dataVib;
+                    charts[deviceId].data.datasets[2].data = dataSoil;
+                    if (charts[deviceId].data.datasets.length < 4) {
+                        charts[deviceId].data.datasets.push({
+                            label: 'Pergeseran',
+                            data: dataExt,
+                            borderColor: '#A78BFA',
+                            backgroundColor: 'transparent',
+                            tension: 0.2,
+                            pointRadius: 0
+                        });
+                    } else {
+                        charts[deviceId].data.datasets[3].data = dataExt;
+                    }
                     charts[deviceId].update();
                 } else {
                     // Create new chart
@@ -221,7 +512,27 @@
                                     borderColor: '#FFD700',
                                     backgroundColor: 'transparent',
                                     borderDash: [5, 5],
+                                    tension: 0.2,
+                                    stepped: true,
+                                    pointRadius: (ctx) => {
+                                        const v = Number(ctx.raw || 0);
+                                        return v > 0 ? 2 : 0;
+                                    }
+                                },
+                                {
+                                    label: 'Soil',
+                                    data: dataSoil,
+                                    borderColor: '#00FF00',
+                                    backgroundColor: 'transparent',
                                     tension: 0.4,
+                                    pointRadius: 0
+                                },
+                                {
+                                    label: 'Pergeseran',
+                                    data: dataExt,
+                                    borderColor: '#A78BFA',
+                                    backgroundColor: 'transparent',
+                                    tension: 0.2,
                                     pointRadius: 0
                                 }
                             ]
@@ -247,9 +558,48 @@
             }
         }
 
-        // Auto refresh every 5 seconds
-        setInterval(loadAllData, 5000);
+        // Auto refresh every 2 seconds
+        setInterval(loadAllData, 2000);
         loadAllData();
+
+        function setHidden(id, hidden) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (hidden) el.classList.add('hidden');
+            else el.classList.remove('hidden');
+        }
+
+        function toggleFullscreen(card, deviceId) {
+            const isFull = card.classList.contains('fullscreen');
+            if (isFull) {
+                card.classList.remove('fullscreen');
+                document.getElementById(`btn-full-${deviceId}`).textContent = 'Fullscreen';
+                if (charts[deviceId]) charts[deviceId].resize();
+                return;
+            }
+            document.querySelectorAll('.device-card.fullscreen').forEach(c => c.classList.remove('fullscreen'));
+            card.classList.add('fullscreen');
+            document.getElementById(`btn-full-${deviceId}`).textContent = 'Exit';
+            if (charts[deviceId]) charts[deviceId].resize();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const full = document.querySelector('.device-card.fullscreen');
+            if (!full) return;
+            full.classList.remove('fullscreen');
+            const id = full.id.replace('card-', '');
+            const btn = document.getElementById(`btn-full-${id}`);
+            if (btn) btn.textContent = 'Fullscreen';
+            if (charts[id]) charts[id].resize();
+        });
+
+        function luxLabel(lux) {
+            if (lux < 10) return 'gelap';
+            if (lux < 100) return 'mendung';
+            if (lux < 1000) return 'cerah';
+            return 'sangat cerah';
+        }
     </script>
 </body>
 </html>

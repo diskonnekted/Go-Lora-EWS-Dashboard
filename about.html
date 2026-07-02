@@ -87,6 +87,30 @@
             font-size: 0.85rem;
             overflow-x: auto;
         }
+
+        .btn-epic {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #111827;
+            color: #e5e7eb;
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid #374151;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .btn-epic:hover { border-color: #00FFFF; }
+        .epic-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .epic-meta { margin-top: 12px; color: #aaa; font-size: 0.9rem; }
+        .epic-preview {
+            margin-top: 14px;
+            border-radius: 12px;
+            border: 1px solid #333;
+            overflow: hidden;
+            background: #0b0b0b;
+        }
+        .epic-preview img { width: 100%; height: auto; display: block; }
     </style>
 </head>
 <body>
@@ -195,6 +219,19 @@
             </li>
         </ol>
     </div>
+
+    <div class="card">
+        <h2><i class="fa-solid fa-earth-americas"></i> NASA EPIC (DSCOVR)</h2>
+        <p>Preview citra bumi full-disk (metadata JSON + thumbnail) via proxy server untuk menghindari CORS dan memakai cache.</p>
+        <div class="epic-row">
+            <button class="btn-epic" id="btn-epic-natural" type="button"><i class="fa-solid fa-image"></i> EPIC Natural (latest)</button>
+            <button class="btn-epic" id="btn-epic-cloud" type="button"><i class="fa-solid fa-cloud"></i> EPIC Cloud Fraction (latest)</button>
+        </div>
+        <div class="epic-meta" id="epic-meta">-</div>
+        <div class="epic-preview" id="epic-preview" style="display:none;">
+            <img id="epic-img" alt="EPIC preview">
+        </div>
+    </div>
     
     <div class="card" style="text-align: center; color: #666; font-size: 0.9rem;">
         &copy; 2026 Banjarnegara Early Warning System.<br>
@@ -202,6 +239,35 @@
     </div>
 
 </div>
+
+<script>
+    async function loadEPIC(product) {
+        const meta = document.getElementById('epic-meta');
+        const box = document.getElementById('epic-preview');
+        const img = document.getElementById('epic-img');
+        meta.textContent = 'Memuat…';
+        box.style.display = 'none';
+        img.removeAttribute('src');
+
+        try {
+            const res = await fetch(`/api/v1/epic/latest?product=${encodeURIComponent(product)}`, { cache: 'no-store' });
+            if (!res.ok) {
+                const t = await res.text();
+                meta.textContent = `Gagal (${res.status}): ${t}`;
+                return;
+            }
+            const j = await res.json();
+            meta.textContent = `${j.product.toUpperCase()} | ${j.timestamp} | image=${j.image}`;
+            img.src = j.thumb_url;
+            box.style.display = '';
+        } catch (e) {
+            meta.textContent = `Gagal: ${String(e && e.message ? e.message : e)}`;
+        }
+    }
+
+    document.getElementById('btn-epic-natural').addEventListener('click', () => loadEPIC('natural'));
+    document.getElementById('btn-epic-cloud').addEventListener('click', () => loadEPIC('cloud'));
+</script>
 
 </body>
 </html>

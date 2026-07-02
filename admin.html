@@ -37,6 +37,7 @@
             font-family: inherit;
         }
         input:focus { border-color: #00FFFF; outline: none; }
+        input:disabled { background: #1a1a1a; color: #666; cursor: not-allowed; }
 
         button {
             width: 100%;
@@ -50,7 +51,13 @@
             margin-top: 10px;
         }
         button:hover { background: #00cccc; }
-        button.delete-btn { background: #ff4444; color: white; margin-top: 5px; font-size: 0.8rem; padding: 5px; }
+        
+        /* Action Buttons in List */
+        .action-btns { display: flex; gap: 5px; margin-top: 5px; }
+        .edit-btn { background: #FFA500; color: #000; padding: 5px; font-size: 0.8rem; flex: 1; }
+        .edit-btn:hover { background: #cc8400; }
+        .delete-btn { background: #ff4444; color: white; padding: 5px; font-size: 0.8rem; flex: 1; }
+        .delete-btn:hover { background: #cc0000; }
 
         /* Device List */
         #device-list { margin-top: 20px; border-top: 1px solid #333; padding-top: 10px; }
@@ -91,8 +98,11 @@
             <h1 style="margin: 0; border: none; padding: 0;">EWS Admin</h1>
         </div>
         
-        <form id="add-device-form">
-            <h2>Add New Device</h2>
+        <!-- Add/Edit Form -->
+        <form id="device-form">
+            <input type="hidden" id="edit-mode-id" value="">
+            <h2 id="form-title">Add New Device</h2>
+            
             <div class="form-group">
                 <label>Device ID (Unique)</label>
                 <input type="text" id="device_id" placeholder="e.g. ESP32-002" required>
@@ -104,6 +114,10 @@
             <div class="form-group">
                 <label>Village (Desa)</label>
                 <input type="text" id="village" placeholder="e.g. Desa Sukamaju">
+            </div>
+            <div class="form-group">
+                <label>Camera URL (Optional)</label>
+                <input type="text" id="camera_url" placeholder="e.g. http://192.168.1.100:81/stream">
             </div>
             <div class="form-group">
                 <label>Sensor Types</label>
@@ -122,15 +136,23 @@
                 </div>
             </div>
 
-            <button type="submit">Save Device</button>
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" id="submit-btn" style="flex: 2;">Save Device</button>
+                <button type="button" id="cancel-btn" onclick="resetForm()" style="flex: 1; background: #555; display: none;">Cancel</button>
+            </div>
         </form>
 
-        <div id="device-list">
+        <div id="device-list" style="margin-top: 20px; border-top: 1px solid #333; padding-top: 10px;">
             <h2>Registered Devices</h2>
             <div id="list-container">Loading...</div>
         </div>
         
         <div style="margin-top: auto; padding-top: 20px; border-top: 1px solid #333;">
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+                <a href="/logs" style="color: #00FFFF; text-decoration: none;">Logs</a>
+                <a href="/monitor" style="color: #00FFFF; text-decoration: none;">Monitor</a>
+                <a href="/manual/" style="color: #00FFFF; text-decoration: none;">Manual</a>
+            </div>
             <a href="/" style="color: #00FFFF; text-decoration: none;">&larr; Back to Dashboard</a>
         </div>
     </div>
@@ -191,7 +213,10 @@
                     <h3>${dev.name}</h3>
                     <p>ID: ${dev.device_id}</p>
                     <p>Loc: ${dev.lat}, ${dev.lon}</p>
-                    <button class="delete-btn" onclick="deleteDevice(${dev.id})">Remove</button>
+                    <div class="action-btns">
+                        <button class="edit-btn" onclick="editDevice(${dev.id})">Edit</button>
+                        <button class="delete-btn" onclick="deleteDevice(${dev.id})">Remove</button>
+                    </div>
                 `;
                 container.appendChild(item);
             });
@@ -212,37 +237,97 @@
             });
         }
 
-        // Add Device
-        document.getElementById('add-device-form').addEventListener('submit', function(e) {
+        // Add/Edit Device
+        document.getElementById('device-form').addEventListener('submit', function(e) {
             e.preventDefault();
             
+            const editId = document.getElementById('edit-mode-id').value;
             const payload = {
                 device_id: document.getElementById('device_id').value,
                 name: document.getElementById('name').value,
                 village: document.getElementById('village').value,
+                camera_url: document.getElementById('camera_url').value,
                 sensor_types: document.getElementById('sensor_types').value,
                 description: document.getElementById('description').value,
                 lat: parseFloat(document.getElementById('lat').value),
                 lon: parseFloat(document.getElementById('lon').value)
             };
 
-            fetch('/api/v1/devices', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+            const url = editId ? `/api/v1/devices/${editId}` : '/api/v1/devices';
+            const method = editId ? 'PUT' : 'POST';
+
+            const password = prompt("Please enter Admin Password:", "admin123");
+            if (!password) return;
+            
+            const auth = 'Basic ' + btoa('admin:' + password);
+
+            fetch(url, {
+                method: method,
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': auth 
+                },
                 body: JSON.stringify(payload)
             })
-            .then(res => {
-                if (!res.ok) throw new Error('Failed to add');
+            .then(async res => {
+                if (!res.ok) {
+                    const errorText = await res.text();
+                    throw new Error(`Failed to save (Status ${res.status}): ${errorText}`);
+                }
                 return res.json();
             })
             .then(() => {
-                showNotification('Device added successfully!');
-                document.getElementById('add-device-form').reset();
-                if (tempMarker) map.removeLayer(tempMarker);
+                showNotification(editId ? 'Device updated successfully!' : 'Device added successfully!');
+                resetForm();
                 loadDevices();
             })
             .catch(err => alert(err.message));
         });
+
+        // Edit Device (Populate Form)
+        window.editDevice = function(id) {
+            const dev = devices.find(d => d.id === id);
+            if (!dev) return;
+
+            document.getElementById('edit-mode-id').value = dev.id;
+            document.getElementById('form-title').innerText = "Edit Device: " + dev.name;
+            document.getElementById('submit-btn').innerText = "Update Device";
+            document.getElementById('cancel-btn').style.display = 'block';
+
+            document.getElementById('device_id').value = dev.device_id;
+            document.getElementById('device_id').disabled = true; // Cannot change ID
+            document.getElementById('name').value = dev.name;
+            document.getElementById('village').value = dev.village;
+            document.getElementById('camera_url').value = dev.camera_url || '';
+            document.getElementById('sensor_types').value = dev.sensor_types;
+            document.getElementById('description').value = dev.description;
+            document.getElementById('lat').value = dev.lat;
+            document.getElementById('lon').value = dev.lon;
+
+            // Move temp marker to device location
+            if (tempMarker) map.removeLayer(tempMarker);
+            tempMarker = L.marker([dev.lat, dev.lon], { draggable: true }).addTo(map);
+            tempMarker.on('dragend', function(event) {
+                const pos = event.target.getLatLng();
+                document.getElementById('lat').value = pos.lat.toFixed(6);
+                document.getElementById('lon').value = pos.lng.toFixed(6);
+            });
+
+            // Scroll to top
+            document.getElementById('sidebar').scrollTop = 0;
+        };
+
+        window.resetForm = function() {
+            document.getElementById('device-form').reset();
+            document.getElementById('edit-mode-id').value = "";
+            document.getElementById('form-title').innerText = "Add New Device";
+            document.getElementById('submit-btn').innerText = "Save Device";
+            document.getElementById('cancel-btn').style.display = 'none';
+            document.getElementById('device_id').disabled = false;
+            
+            if (tempMarker) map.removeLayer(tempMarker);
+            tempMarker = null;
+        };
 
         // Delete Device
         window.deleteDevice = function(id) {

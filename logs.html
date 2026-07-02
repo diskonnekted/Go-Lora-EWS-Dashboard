@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EWS Logs</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; background: #121212; color: #eee; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #333; background: rgba(20,20,20,0.95); position: sticky; top: 0; z-index: 10; }
+        .topbar a { color: #00FFFF; text-decoration: none; font-weight: 700; }
+        .title { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
+        .wrap { padding: 18px 20px; }
+        .controls { display: grid; grid-template-columns: 220px 1fr 140px 1fr; gap: 12px; align-items: end; }
+        .ctrl { display: flex; flex-direction: column; gap: 6px; }
+        label { font-size: 0.75rem; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; }
+        select, input {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #1e1e1e;
+            color: #fff;
+            outline: none;
+        }
+        select:focus, input:focus { border-color: #00FFFF; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+        .btn {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: rgba(255,255,255,0.08);
+            color: #eee;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .btn.primary { background: #00FFFF; color: #000; border-color: #00FFFF; }
+        .btn:hover { filter: brightness(1.05); }
+        .hint { margin-top: 10px; color: #888; font-size: 0.85rem; }
+        .card {
+            margin-top: 16px;
+            border: 1px solid #333;
+            border-radius: 10px;
+            background: rgba(20,20,20,0.95);
+            padding: 12px;
+        }
+        .chart-controls { display: grid; grid-template-columns: 240px 1fr; gap: 12px; align-items: end; }
+        #chart-box { height: 260px; margin-top: 10px; }
+        #chart-status { margin-top: 8px; color: #888; font-size: 0.85rem; }
+        .table-wrap { margin-top: 16px; border: 1px solid #333; border-radius: 10px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        thead th {
+            position: sticky;
+            top: 64px;
+            background: #1b1b1b;
+            color: #bbb;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 10px 10px;
+            border-bottom: 1px solid #333;
+            text-align: left;
+            white-space: nowrap;
+        }
+        tbody td {
+            padding: 10px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            font-size: 0.85rem;
+            color: #e6e6e6;
+            white-space: nowrap;
+        }
+        tbody tr:hover { background: rgba(255,255,255,0.04); }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+        .right { text-align: right; }
+        .muted { color: #888; }
+        .tag { display: inline-block; padding: 2px 6px; border-radius: 6px; border: 1px solid #333; font-size: 0.75rem; }
+        @media (max-width: 1000px) {
+            .controls { grid-template-columns: 1fr 1fr; }
+            thead th { top: 114px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div style="display:flex; gap:14px; align-items:center;">
+            <a href="/admin">Admin</a>
+            <a href="/monitor">Monitor</a>
+            <a href="/">Map</a>
+        </div>
+        <div class="title">Sensor Logs</div>
+        <div class="mono muted" id="status">ready</div>
+    </div>
+    <div class="wrap">
+        <div class="controls">
+            <div class="ctrl">
+                <label>Range</label>
+                <select id="days">
+                    <option value="1">Last 1 day</option>
+                    <option value="3">Last 3 days</option>
+                    <option value="7" selected>Last 7 days</option>
+                    <option value="14">Last 14 days</option>
+                    <option value="30">Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                </select>
+            </div>
+            <div class="ctrl">
+                <label>Device</label>
+                <select id="device">
+                    <option value="">All devices</option>
+                </select>
+            </div>
+            <div class="ctrl">
+                <label>Limit</label>
+                <input id="limit" type="number" min="100" max="5000" value="2000">
+            </div>
+            <div class="ctrl">
+                <label>Search</label>
+                <input id="search" type="text" placeholder="Filter device_id...">
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="btn primary" id="btn-refresh" type="button">Refresh</button>
+            <button class="btn" id="btn-more" type="button">Load more</button>
+            <a class="btn" id="btn-csv" href="/api/v1/logs.csv?days=7" target="_blank" rel="noopener">Download CSV</a>
+        </div>
+        <div class="hint">
+            Data log disimpan di database. Halaman ini menampilkan minimal 7 hari terakhir (default).
+        </div>
+
+        <div class="card">
+            <div class="chart-controls">
+                <div class="ctrl">
+                    <label>Chart Metric (Max 2 days)</label>
+                    <select id="chart-metric">
+                        <option value="water_level">Water Level</option>
+                        <option value="vibration">Vibration</option>
+                        <option value="tilt">Tilt</option>
+                        <option value="soil_moisture">Soil Moisture</option>
+                        <option value="temperature">Temperature</option>
+                        <option value="battery">Battery</option>
+                        <option value="distance_cm">Distance</option>
+                    </select>
+                </div>
+                <div class="ctrl">
+                    <label>Chart Device</label>
+                    <div class="mono muted" id="chart-status">Pilih device untuk melihat grafik</div>
+                </div>
+            </div>
+            <div id="chart-box">
+                <canvas id="sensor-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Device</th>
+                        <th class="right">Tilt</th>
+                        <th class="right">Vib</th>
+                        <th class="right">Water</th>
+                        <th class="right">Dist</th>
+                        <th class="right">Bat</th>
+                        <th class="right">Soil</th>
+                        <th class="right">GPS Sat</th>
+                        <th class="right">HDOP</th>
+                        <th class="right">Lat</th>
+                        <th class="right">Lon</th>
+                        <th class="right">Speed</th>
+                        <th class="right">Shift</th>
+                        <th class="right">Temp</th>
+                        <th class="right">Press</th>
+                        <th class="right">Light</th>
+                    </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const els = {
+            days: document.getElementById('days'),
+            device: document.getElementById('device'),
+            limit: document.getElementById('limit'),
+            search: document.getElementById('search'),
+            btnRefresh: document.getElementById('btn-refresh'),
+            btnMore: document.getElementById('btn-more'),
+            btnCsv: document.getElementById('btn-csv'),
+            rows: document.getElementById('rows'),
+            status: document.getElementById('status'),
+            chartMetric: document.getElementById('chart-metric'),
+            chartStatus: document.getElementById('chart-status'),
+            chartCanvas: document.getElementById('sensor-chart'),
+        };
+
+        let offset = 0;
+        let lastQueryKey = '';
+        let allRows = [];
+        let chart = null;
+
+        function setStatus(s) { els.status.textContent = s; }
+
+        function fmt(n, digits = 1) {
+            if (n === null || n === undefined) return '-';
+            const v = Number(n);
+            if (!isFinite(v)) return '-';
+            return v.toFixed(digits);
+        }
+
+        function fmtInt(n) {
+            if (n === null || n === undefined) return '-';
+            const v = Number(n);
+            if (!isFinite(v)) return '-';
+            return String(Math.round(v));
+        }
+
+        function fmtTs(ts) {
+            try {
+                const d = new Date(ts);
+                if (isNaN(d.getTime())) return ts;
+                return d.toLocaleString();
+            } catch {
+                return ts;
+            }
+        }
+
+        function queryKey() {
+            return JSON.stringify({
+                days: els.days.value,
+                device: els.device.value,
+                limit: els.limit.value
+            });
+        }
+
+        function updateCsvLink() {
+            const p = new URLSearchParams();
+            p.set('days', els.days.value);
+            if (els.device.value) p.set('device_id', els.device.value);
+            p.set('limit', '50000');
+            p.set('offset', '0');
+            els.btnCsv.href = `/api/v1/logs.csv?${p.toString()}`;
+        }
+
+        async function loadDevices() {
+            const res = await fetch('/api/v1/devices');
+            const devices = await res.json();
+            const opts = ['<option value="">All devices</option>'];
+            for (const d of (devices || [])) {
+                opts.push(`<option value="${d.device_id}">${d.device_id} - ${d.name || ''}</option>`);
+            }
+            els.device.innerHTML = opts.join('');
+        }
+
+        function metricMeta(metric) {
+            const m = String(metric || '');
+            const map = {
+                water_level: { label: 'Water Level', color: '#00FFFF', digits: 1 },
+                vibration: { label: 'Vibration', color: '#facc15', digits: 3 },
+                tilt: { label: 'Tilt', color: '#FFD700', digits: 1 },
+                soil_moisture: { label: 'Soil Moisture', color: '#4ade80', digits: 1 },
+                temperature: { label: 'Temperature', color: '#f87171', digits: 1 },
+                battery: { label: 'Battery', color: '#9ca3af', digits: 1 },
+                distance_cm: { label: 'Distance', color: '#a78bfa', digits: 1 },
+            };
+            return map[m] || { label: m, color: '#00FFFF', digits: 1 };
+        }
+
+        function setChartStatus(text) {
+            els.chartStatus.textContent = text;
+        }
+
+        function ensureChart() {
+            if (chart) return chart;
+            chart = new Chart(els.chartCanvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '',
+                        data: [],
+                        borderColor: '#00FFFF',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false,
+                        tension: 0.25,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true },
+                    },
+                    scales: {
+                        x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+                        y: { beginAtZero: false }
+                    }
+                }
+            });
+            return chart;
+        }
+
+        function toNumberOrNull(v) {
+            if (v === null || v === undefined) return null;
+            const n = Number(v);
+            if (!isFinite(n)) return null;
+            return n;
+        }
+
+        async function loadChart() {
+            const deviceId = els.device.value;
+            if (!deviceId) {
+                ensureChart();
+                chart.data.labels = [];
+                chart.data.datasets[0].data = [];
+                chart.update();
+                setChartStatus('Pilih device untuk melihat grafik');
+                return;
+            }
+
+            const metric = els.chartMetric.value;
+            const meta = metricMeta(metric);
+            setChartStatus(`Device ${deviceId} • ${meta.label}`);
+
+            const p = new URLSearchParams();
+            p.set('days', '2');
+            p.set('limit', '5000');
+            const res = await fetch(`/api/v1/history/${encodeURIComponent(deviceId)}?${p.toString()}`);
+            if (!res.ok) {
+                setChartStatus(`Chart error ${res.status}`);
+                return;
+            }
+            const history = await res.json();
+            const list = Array.isArray(history) ? history : [];
+
+            const labels = [];
+            const values = [];
+            for (const h of list) {
+                labels.push(fmtTs(h.timestamp));
+                values.push(toNumberOrNull(h[metric]));
+            }
+
+            ensureChart();
+            chart.data.labels = labels;
+            chart.data.datasets[0].label = meta.label;
+            chart.data.datasets[0].borderColor = meta.color;
+            chart.data.datasets[0].data = values;
+            chart.update();
+        }
+
+        function render() {
+            const q = (els.search.value || '').trim().toLowerCase();
+            const filtered = q ? allRows.filter(r => String(r.device_id || '').toLowerCase().includes(q)) : allRows;
+            els.rows.innerHTML = filtered.map(r => {
+                const gpsSat = Number(r.gps_sats || 0);
+                const hdop = Number(r.gps_hdop || 0);
+                const gpsLat = Number(r.gps_lat || 0);
+                const gpsLon = Number(r.gps_lon || 0);
+                return `
+                    <tr>
+                        <td class="mono">${fmtTs(r.timestamp)}</td>
+                        <td class="mono">${r.device_id || '-'}</td>
+                        <td class="right mono">${fmt(r.tilt, 1)}</td>
+                        <td class="right mono">${fmt(r.vibration, 3)}</td>
+                        <td class="right mono">${fmt(r.water_level, 1)}</td>
+                        <td class="right mono">${fmt(r.distance_cm, 1)}</td>
+                        <td class="right mono">${fmt(r.battery, 1)}</td>
+                        <td class="right mono">${fmt(r.soil_moisture, 1)}</td>
+                        <td class="right mono">${gpsSat ? fmtInt(gpsSat) : '-'}</td>
+                        <td class="right mono">${hdop ? fmt(hdop, 1) : '-'}</td>
+                        <td class="right mono">${gpsLat ? fmt(gpsLat, 6) : '-'}</td>
+                        <td class="right mono">${gpsLon ? fmt(gpsLon, 6) : '-'}</td>
+                        <td class="right mono">${fmt(r.gps_speed_kmh, 1)}</td>
+                        <td class="right mono">${fmt(r.gps_shift_m, 1)}</td>
+                        <td class="right mono">${fmt(r.bmp_temp_c, 1)}</td>
+                        <td class="right mono">${fmt(r.bmp_pressure_hpa, 0)}</td>
+                        <td class="right mono">${fmt(r.light_lux, 0)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadLogs(reset) {
+            const key = queryKey();
+            if (reset || key !== lastQueryKey) {
+                offset = 0;
+                allRows = [];
+                lastQueryKey = key;
+            }
+            updateCsvLink();
+
+            const p = new URLSearchParams();
+            p.set('days', els.days.value);
+            if (els.device.value) p.set('device_id', els.device.value);
+            p.set('limit', String(Math.min(5000, Math.max(100, Number(els.limit.value || 2000)))));
+            p.set('offset', String(offset));
+
+            setStatus('loading');
+            const res = await fetch(`/api/v1/logs?${p.toString()}`);
+            if (!res.ok) {
+                setStatus(`error ${res.status}`);
+                return;
+            }
+            const rows = await res.json();
+            const list = Array.isArray(rows) ? rows : [];
+            allRows = allRows.concat(list);
+            offset += list.length;
+            setStatus(`rows ${allRows.length}`);
+            render();
+        }
+
+        els.btnRefresh.addEventListener('click', () => loadLogs(true));
+        els.btnMore.addEventListener('click', () => loadLogs(false));
+        els.days.addEventListener('change', () => loadLogs(true));
+        els.device.addEventListener('change', async () => { await loadLogs(true); await loadChart(); });
+        els.limit.addEventListener('change', () => loadLogs(true));
+        els.search.addEventListener('input', () => render());
+        els.chartMetric.addEventListener('change', () => loadChart());
+
+        (async () => {
+            try {
+                await loadDevices();
+                updateCsvLink();
+                await loadLogs(true);
+                await loadChart();
+            } catch (e) {
+                setStatus('error');
+            }
+        })();
+    </script>
+</body>
+</html>
